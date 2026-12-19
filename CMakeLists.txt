@@ -54,6 +54,10 @@ add_executable(DataVizUIT
     src/visualization/ui/Bouton.cpp
     src/visualization/ui/ChampTexte.cpp
     src/visualization/ui/Etiquette.cpp
+
+    # Algorithms
+    src/algorithms/BubbleSort.cpp
+    src/algorithms/EtapeExecution.cpp
 )
 
 target_include_directories(DataVizUIT PRIVATE include)
