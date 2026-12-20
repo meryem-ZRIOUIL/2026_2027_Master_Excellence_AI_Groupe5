@@ -1,0 +1,44 @@
+# ==========================================
+# DataVizUIT - Git Ignore
+# ==========================================
+
+# CMake
+build/
+build-*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+Testing/
+out/
+
+# Compilation C++
+*.o
+*.obj
+*.exe
+*.a
+*.lib
+*.dll
+*.pdb
+*.ilk
+*.d
+
+# IDE
+.vscode/
+.vs/
+.idea/
+
+# Fichiers temporaires
+*.tmp
+*.log
+*.bak
+*.old
+*.backup-*
+*~
+
+# Systeme
+.DS_Store
+Thumbs.db
+desktop.ini
