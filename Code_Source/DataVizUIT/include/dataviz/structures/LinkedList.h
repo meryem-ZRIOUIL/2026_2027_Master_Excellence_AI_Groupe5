@@ -20,6 +20,7 @@ public:
     void insererPosition(int position, int valeur);
     bool supprimer(int position);
     int obtenir(int position) const;
+    void inverser();
     int rechercher(int valeur) const;
     void afficher() const;
     void vider() override;

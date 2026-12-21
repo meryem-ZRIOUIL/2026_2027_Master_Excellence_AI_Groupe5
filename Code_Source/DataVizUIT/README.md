@@ -1,100 +1,60 @@
-# DataVizUIT – Data Structures Visualizer
+# DataVizUIT – Data Structures & Algorithms Visualizer
 
-## Project Overview
+DataVizUIT is an educational C++17 / SFML 3 application that shows how data structures and algorithms work, step by step. You manipulate a structure with the mouse or a control panel, and every operation is animated and explained in a sentence.
 
-DataVizUIT is an educational C++ application designed to help students understand data structures and algorithms through interactive visualization.
-
-You manipulate a data structure from a control panel and see the result drawn on screen, with colours showing what the last operation did (inserted, compared, found, visited).
-
-## Objectives
-
-- Visualize fundamental data structures.
-- Understand insertion, deletion and search operations.
-- Demonstrate sorting and graph algorithms.
-- Provide an interactive graphical interface.
-- Support algorithm animation and step-by-step execution.
-
-## Current Status
-
-| Part | Status |
-|---|---|
-| Data structures (Array, Linked List, Stack, Queue, BST, Graph) | Implemented |
-| Graph algorithms (BFS, DFS, Dijkstra) | Implemented |
-| SFML graphical interface (static drawing + operations) | **Implemented** |
-| FR / EN language switch | **Implemented** |
-| Step-by-step animation engine (`MoteurAnimation`) | Planned |
-| `BubbleSort` and `Algorithme` / `GestionnaireAlgorithmes` classes | Planned |
+Interface languages: **French / English** (switch at any time).
 
 ## Features
 
-### Data Structures
+### Home page
+Neon landing page with one card per data structure, a short guide, the language switch and a quit button. Keyboard: `1`–`6` open a structure, `Enter` opens the array.
 
-| Structure | Operations in the interface |
+### Data structures
+
+| Structure | Operations |
 |---|---|
-| Array | Insert (at an index or at the end), delete, search, get, clear |
-| Linked List | Insert at head / tail, delete by position, search, clear |
-| Stack | Push, pop, peek, clear |
-| Queue | Enqueue, dequeue, front, clear |
-| Binary Search Tree | Insert, delete, search (shows the comparison path), inorder traversal, clear |
-| Graph (directed, weighted) | Add / remove vertices and edges, BFS, DFS, Dijkstra, circle layout, clear |
+| Array | Insert (anywhere, with the shifting animated), delete, search, read |
+| Linked list | Insert at head / tail / position, delete, search |
+| Stack | Push, pop, peek |
+| Queue | Enqueue, dequeue, front |
+| Binary search tree | Insert, delete (leaf / one child / two children), search (shows the comparison path) |
+| Graph (directed, weighted) | Add / remove vertices and edges, change a weight, drag vertices |
 
-### Interface
+Each structure has a **Random** and a **Clear** tool.
 
-- Tabs to switch between the six structures. Each tab keeps its own data.
-- Left panel with the operations of the selected structure.
-- Canvas that draws the structure (boxes, arrows, tree, graph).
-- Colour code: blue = inserted / active, yellow = compared, green = found / visited.
-- Graph vertices can be **dragged with the mouse**.
-- Badges on the graph and tree: visit order (BFS / DFS / inorder) and shortest distances (Dijkstra).
-- Status bar with the result or error of each action.
-- **Language button (top right) switches between French and English** at any time.
-- "Random" button fills the current structure with sample data.
-- Keyboard: `Enter` runs the main action, `Tab` moves to the next field.
+### Algorithms (all animated, with an explanation per step and the complexity)
 
-## Technologies
+| Family | Algorithms |
+|---|---|
+| Sorting (array) | Bubble, selection, insertion, merge, quick |
+| Searching | Linear (array and list), binary (array, must be sorted) |
+| Linked list | Middle node (slow / fast pointers), reversal |
+| Tree | Preorder, inorder, postorder, level order, minimum, maximum, height |
+| Graph | BFS, DFS, Dijkstra (shows distances), topological sort (detects cycles) |
 
-- C++17
-- CMake (3.24+)
-- SFML 3
-- Git and GitHub
+### Mouse interaction
+- **Right-click** an element, an edge or the background: a menu offers the actions (insert before / after, delete, search, run an algorithm...). Insertions open a small pop-up asking for the value.
+- **Left-click** selects an element; `Delete` removes it.
+- **Graph:** drag vertices, double-click the background to add a vertex, right-click a vertex → *Create an edge* then click the destination, right-click an edge to change its weight or delete it.
 
-## Project Structure
+### Animation controls
+Playback bar under the drawing area: previous step, play / pause (or replay), next step, skip to the end, speed slider, progress bar. Shortcuts: `Space` play / pause, `←` `→` step.
 
-```text
-DataVizUIT/
-├── assets/
-│   └── fonts/                 DejaVuSans.ttf (UI font)
-├── include/dataviz/
-│   ├── application/           Application, Controleur
-│   ├── structures/            Array, LinkedList, Stack, Queue, BinarySearchTree,
-│   │                          Graph, Sommet, Arete, nodes
-│   └── visualization/         Visualiseur, Interface, Traduction, Theme
-│       └── ui/                Bouton, ChampTexte, Etiquette (widgets)
-├── src/                       Implementations (same layout as include/)
-├── CMakeLists.txt
-└── README.md
-```
+Colour code: **cyan** active / inserted, **amber** compared, **green** found / done, **red** removed. Small badges show pointers (`i`, `j`, `pivot`, `slow`...), visit order and distances.
 
-How it fits together:
-
-- `Application` opens the window and runs the event / draw loop.
-- `Controleur` receives the user's actions, updates the active structure and decides what to highlight.
-- `Interface` is the window chrome (tabs, panel, status bar).
-- `Visualiseur` only draws; it reads the structures through `const` accessors and never changes them.
-
-## How to Run
+## How to run
 
 ### 1. Requirements
 
 | Tool | Version |
 |---|---|
-| C++ compiler with C++17 | GCC 11+ (MinGW-w64 on Windows), Clang or MSVC |
+| C++17 compiler | GCC 11+ (MinGW-w64 on Windows), Clang or MSVC |
 | CMake | 3.24 or newer |
 | Ninja (recommended) or Make | any |
 | Git | any |
-| SFML | 3.x. Installed on the system **or** downloaded automatically by CMake (see below) |
+| SFML | 3.x, installed **or** downloaded automatically by CMake |
 
-**Windows:** install [WinLibs](https://winlibs.com/) (GCC + CMake + Ninja in one archive), unzip it, for example to `C:\Tools\mingw64`, and add its `bin` folder to your `PATH`. In PowerShell, for the current window only:
+**Windows:** install [WinLibs](https://winlibs.com/) (GCC + CMake + Ninja in one archive), unzip it, and put its `bin` folder on the `PATH`. For the current PowerShell window only:
 
 ```powershell
 $env:PATH = "C:\Tools\mingw64\bin;" + $env:PATH
@@ -111,8 +71,8 @@ sudo apt install build-essential cmake ninja-build git libx11-dev libxrandr-dev 
 ### 2. Get the code
 
 ```bash
-git clone https://github.com/meryem-ZRIOUIL/DataVizUIT.git
-cd DataVizUIT
+git clone https://github.com/meryem-ZRIOUIL/2026_2027_Master_Excellence_AI_Groupe5.git
+cd 2026_2027_Master_Excellence_AI_Groupe5/Code_Source/DataVizUIT
 ```
 
 ### 3. Build
@@ -122,9 +82,7 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-- The first configure **downloads and builds SFML 3.0.2** (about 5 minutes). Later builds only recompile what you changed.
-- If SFML 3 is already installed on your system, CMake uses it instead.
-- Without Ninja, remove `-G Ninja`.
+The first configure downloads and builds SFML 3.0.2 (about 5 minutes). Later builds only recompile what changed. Without Ninja, drop `-G Ninja`.
 
 ### 4. Run
 
@@ -136,12 +94,19 @@ cmake --build build
 ./build/DataVizUIT
 ```
 
-The `assets` folder (font) is copied next to the executable by the build.
+The `assets` folder (fonts) is copied next to the executable by the build.
+
+### 5. Run the tests
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+`test_algorithmes` checks every animated algorithm (sorts give sorted arrays, searches find the right index, traversal orders, shortest distances, cycle detection...). `test_bubble_sort` is the team's bubble sort test.
 
 ### Running from VS Code
-
 1. Install the extensions **C/C++** and **CMake Tools**.
-2. Open the project folder, press `Ctrl+Shift+P` → **CMake: Select a Kit** and choose your GCC kit.
+2. Open `Code_Source/DataVizUIT`, press `Ctrl+Shift+P` → **CMake: Select a Kit** and choose your GCC kit.
 3. Use **Build** (`F7`) then **Run** in the bottom status bar.
 
 ### Troubleshooting (Windows)
@@ -149,15 +114,43 @@ The `assets` folder (font) is copied next to the executable by the build.
 | Problem | Fix |
 |---|---|
 | `Compatibility with CMake < 3.5 has been removed` | Add `"-DCMAKE_POLICY_VERSION_MINIMUM=3.5"` to the configure command (keep the quotes in PowerShell). |
-| `windres` / `No such file or directory` with a path cut at a space | The **build folder** path contains a space. Build somewhere else, for example `cmake -S . -B C:/build-dataviz -G Ninja`. |
-| `git-submodule: fork: Resource temporarily unavailable` while downloading SFML or FreeType | Git's helper crashes on some machines. Download the sources as zip files and tell CMake where they are: `"-DFETCHCONTENT_SOURCE_DIR_SFML=C:/libs/SFML-3.0.2" "-DFETCHCONTENT_SOURCE_DIR_FREETYPE=C:/libs/freetype-2.13.2"` (FreeType 2.13.2 from `github.com/freetype/freetype/archive/refs/tags/VER-2-13-2.zip`). |
-| `no font found` at startup | Start the exe from the build folder, or keep `assets/fonts/DejaVuSans.ttf` in the project. |
-| `not enough space on the disk` | Free some space on the system drive; the compiler and Git use it for temporary files. |
+| `windres` fails with a path cut at a space | The **build folder** path contains a space. Build elsewhere, e.g. `cmake -S . -B C:/build-dataviz -G Ninja`. |
+| `git-submodule: fork: Resource temporarily unavailable` while downloading SFML or FreeType | Download the sources as zip files and point CMake at them: `"-DFETCHCONTENT_SOURCE_DIR_SFML=C:/libs/SFML-3.0.2" "-DFETCHCONTENT_SOURCE_DIR_FREETYPE=C:/libs/freetype-2.13.2"` (FreeType 2.13.2: `github.com/freetype/freetype/archive/refs/tags/VER-2-13-2.zip`). |
+| `cannot open output file DataVizUIT.exe: Permission denied` | The app is still running: close its window, then build again. |
+| `no font found` at startup | Run the exe from the build folder, or keep `assets/fonts/DejaVuSans.ttf` in the project. |
+| `not enough space on the disk` | Free space on the system drive; the compiler and Git use it for temporary files. |
 
-## Design Reference
+## Project structure
 
-The class design follows the "Étape 1 – Conception" document (UML class diagram: `Application`, `Controleur`, structures, algorithms, `Visualiseur`, animation). Packages map to the folders `application/`, `structures/`, `algorithms/`, `visualization/` and `animation/`. The `algorithms/` and `animation/` packages are the next steps.
+```text
+Code_Source/DataVizUIT/
+├── assets/fonts/              DejaVu Sans (text), Orbitron (titles)
+├── include/dataviz/ and src/
+│   ├── application/           Application, Controleur
+│   ├── structures/            Array, LinkedList, Stack, Queue, BinarySearchTree,
+│   │                          Graph (Sommet, Arete), nodes
+│   ├── algorithms/            Algorithme, GestionnaireAlgorithmes, sorting, searching,
+│   │                          list / tree / graph algorithms, BubbleSort
+│   ├── animation/             Instantane, EtapeAnimation, MoteurAnimation, Scenarios
+│   └── visualization/         Visualiseur, Interface, PageAccueil, Traduction, Theme, Dessin
+│       └── ui/                Bouton, BoutonIcone, ChampTexte, Etiquette, Glissiere,
+│                              MenuContextuel, BoiteDialogue
+├── tests/
+└── CMakeLists.txt
+```
+
+How it fits together (follows the design document):
+
+- `Application` opens the window, owns the home page and the `Controleur`.
+- `Controleur` receives every action, changes the active structure, then asks `Scenarios` (everyday operations) or `GestionnaireAlgorithmes` (algorithms) for the animation steps.
+- Each `EtapeAnimation` holds a **snapshot** (`Instantane`) of the structure, what to highlight and an explanation. `MoteurAnimation` plays the steps over time.
+- `Visualiseur` only draws a snapshot (it never changes a structure); elements glide, pop in and fade out.
+- `Interface` is the window chrome (tabs, panel, playback bar, status bar, context menu, pop-up).
+
+## Developer tool: screenshots
+
+`DataVizUIT --capture <folder>` plays a scripted tour of the app and saves PNG screenshots of each screen.
 
 ## Credits
 
-The UI font is [DejaVu Sans](https://dejavu-fonts.github.io/) (free licence, see `assets/fonts/DejaVu-LICENSE.txt`).
+Group 5 – Master Excellence AI 2026 / 2027. Fonts: [DejaVu Sans](https://dejavu-fonts.github.io/) and [Orbitron](https://fonts.google.com/specimen/Orbitron) (SIL Open Font License, see `assets/fonts`).

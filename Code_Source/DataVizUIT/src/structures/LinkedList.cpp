@@ -117,6 +117,22 @@ int LinkedList::obtenir(int position) const
     return courant->valeur;
 }
 
+void LinkedList::inverser()
+{
+    NoeudListe* precedent = nullptr;
+    NoeudListe* courant = tete;
+
+    while (courant != nullptr)
+    {
+        NoeudListe* suivant = courant->suivant;
+        courant->suivant = precedent;
+        precedent = courant;
+        courant = suivant;
+    }
+
+    tete = precedent;
+}
+
 const NoeudListe* LinkedList::getTete() const
 {
     return tete;

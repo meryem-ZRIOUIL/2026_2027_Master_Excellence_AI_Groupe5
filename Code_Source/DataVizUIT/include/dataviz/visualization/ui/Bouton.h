@@ -14,7 +14,9 @@ enum class StyleBouton
 {
     Normal,
     Primaire,
-    Onglet
+    Onglet,
+    Discret,    // small text button (algorithms list)
+    Danger
 };
 
 class Bouton : public Widget
@@ -32,6 +34,7 @@ private:
     bool survol = false;
     bool presse = false;
     bool selectionne = false;
+    bool actif = true;
 
 public:
     Bouton(const sf::Font& police, const Traduction& traduction,
@@ -40,7 +43,9 @@ public:
 
     void setRect(const sf::FloatRect& nouveauRect);
     void setSelectionne(bool valeur);
+    void setActif(bool valeur);
     void setTailleTexte(unsigned int taille);
+    void setCle(std::string nouvelleCle);
 
     // Width needed to show the label in the current language.
     float largeurIdeale() const;

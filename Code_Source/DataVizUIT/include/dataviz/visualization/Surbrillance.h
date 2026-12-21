@@ -9,19 +9,20 @@ enum class EtatVisuel
 {
     Normal,
     Actif,      // just inserted / current element
-    Trouve,     // found / visited
-    Compare,    // compared during a search
-    Supprime    // about to be removed
+    Trouve,     // found / visited / in its final place
+    Compare,    // being compared
+    Supprime,   // about to be removed
+    Attenue     // outside the range currently looked at
 };
 
-// What the visualizer should emphasise after the last operation.
+// What the visualizer should emphasise.
 // Keys are indices for Array / LinkedList / Stack / Queue, values for the
 // BST and vertex ids for the Graph.
 struct Surbrillance
 {
     std::map<int, EtatVisuel> elements;
     std::set<std::pair<int, int>> aretes;       // graph edges (source, destination)
-    std::map<int, std::string> etiquettes;      // small badges (order, distance)
+    std::map<int, std::string> etiquettes;      // small badges (order, distance, pointer names)
 
     EtatVisuel etat(int cle) const
     {

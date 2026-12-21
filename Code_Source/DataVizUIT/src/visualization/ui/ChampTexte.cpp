@@ -1,5 +1,6 @@
 #include "dataviz/visualization/ui/ChampTexte.h"
 
+#include "dataviz/visualization/Dessin.h"
 #include "dataviz/visualization/Theme.h"
 #include "dataviz/visualization/Traduction.h"
 
@@ -109,29 +110,22 @@ void ChampTexte::gererEvenement(const sf::Event& evenement)
 
 void ChampTexte::dessiner(sf::RenderTarget& cible) const
 {
-    sf::Text libelle(police, traduction.texte(cleLibelle), 13);
-    libelle.setFillColor(Theme::texteSecondaire);
-    libelle.setPosition({rect.position.x, rect.position.y - HAUTEUR_LIBELLE});
-    cible.draw(libelle);
+    Dessin::texteGauche(cible, police, traduction.texte(cleLibelle), 12,
+                        {rect.position.x + 2.f, rect.position.y - HAUTEUR_LIBELLE / 2.f - 1.f},
+                        focus ? Theme::cyan : Theme::texteSecondaire);
 
-    sf::RectangleShape fond(rect.size);
-    fond.setPosition(rect.position);
-    fond.setFillColor(Theme::champ);
-    fond.setOutlineThickness(focus ? 2.f : 1.f);
-    fond.setOutlineColor(focus ? Theme::champFocus : Theme::bordure);
-    cible.draw(fond);
+    if (focus)
+        Dessin::lueurRect(cible, rect, 7.f, Theme::cyan, 0.6f, 8.f);
+
+    Dessin::rectArrondi(cible, rect, 7.f, Theme::champ,
+                        focus ? Theme::cyan : Theme::bordure, focus ? 1.5f : 1.f);
 
     const bool afficherExemple = contenu.empty();
-    sf::Text texte(police,
-                   afficherExemple ? traduction.texte(cleExemple) : sf::String(contenu),
-                   15);
-    texte.setFillColor(afficherExemple ? Theme::texteDesactive : Theme::texte);
-
     const float centreY = rect.position.y + rect.size.y / 2.f;
-    const sf::FloatRect bornesReference = sf::Text(police, "0", 15).getLocalBounds();
-    texte.setPosition({std::round(rect.position.x + 10.f),
-                       std::round(centreY - bornesReference.position.y - bornesReference.size.y / 2.f)});
-    cible.draw(texte);
+
+    Dessin::texteGauche(cible, police, afficherExemple ? traduction.texte(cleExemple) : sf::String(contenu), 15,
+                        {rect.position.x + 11.f, centreY},
+                        afficherExemple ? Theme::texteDesactive : Theme::texte);
 
     const bool curseurVisible =
         focus && std::fmod(horlogeCurseur.getElapsedTime().asSeconds(), 1.f) < 0.55f;
@@ -139,12 +133,12 @@ void ChampTexte::dessiner(sf::RenderTarget& cible) const
     if (curseurVisible)
     {
         const float x = afficherExemple
-            ? rect.position.x + 10.f
-            : texte.getPosition().x + texte.getLocalBounds().position.x + texte.getLocalBounds().size.x + 2.f;
+            ? rect.position.x + 11.f
+            : rect.position.x + 11.f + Dessin::largeurTexte(police, sf::String(contenu), 15) + 2.f;
 
         sf::RectangleShape curseur({1.5f, 18.f});
         curseur.setPosition({x, centreY - 9.f});
-        curseur.setFillColor(Theme::texte);
+        curseur.setFillColor(Theme::cyan);
         cible.draw(curseur);
     }
 }

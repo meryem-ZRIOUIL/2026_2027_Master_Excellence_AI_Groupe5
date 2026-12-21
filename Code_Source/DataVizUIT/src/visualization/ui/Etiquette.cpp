@@ -1,5 +1,6 @@
 #include "dataviz/visualization/ui/Etiquette.h"
 
+#include "dataviz/visualization/Dessin.h"
 #include "dataviz/visualization/Traduction.h"
 
 #include <SFML/Graphics/Text.hpp>
@@ -59,45 +60,5 @@ void Etiquette::dessiner(sf::RenderTarget& cible) const
 sf::String Etiquette::couperLignes(const sf::Font& police, const sf::String& texte,
                                    unsigned int taille, float largeurMax)
 {
-    sf::String resultat;
-    sf::String ligne;
-    sf::String mot;
-
-    auto largeur = [&](const sf::String& s)
-    {
-        return sf::Text(police, s, taille).getLocalBounds().size.x;
-    };
-
-    auto ajouterMot = [&]()
-    {
-        if (mot.isEmpty())
-            return;
-
-        sf::String essai = ligne.isEmpty() ? mot : ligne + " " + mot;
-
-        if (!ligne.isEmpty() && largeur(essai) > largeurMax)
-        {
-            resultat += ligne + "\n";
-            ligne = mot;
-        }
-        else
-        {
-            ligne = essai;
-        }
-
-        mot.clear();
-    };
-
-    for (char32_t c : texte)
-    {
-        if (c == U' ')
-            ajouterMot();
-        else
-            mot += c;
-    }
-
-    ajouterMot();
-    resultat += ligne;
-
-    return resultat;
+    return Dessin::couperLignes(police, texte, taille, largeurMax);
 }
