@@ -1,12 +1,10 @@
 #include "dataviz/visualization/ui/Bouton.h"
 
+#include "dataviz/visualization/Dessin.h"
 #include "dataviz/visualization/Theme.h"
 #include "dataviz/visualization/Traduction.h"
 
-#include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/Text.hpp>
-
-#include <cmath>
 
 Bouton::Bouton(const sf::Font& police, const Traduction& traduction,
                std::string cle, std::function<void()> action, StyleBouton style)
@@ -25,15 +23,24 @@ void Bouton::setSelectionne(bool valeur)
     selectionne = valeur;
 }
 
+void Bouton::setActif(bool valeur)
+{
+    actif = valeur;
+}
+
 void Bouton::setTailleTexte(unsigned int taille)
 {
     tailleTexte = taille;
 }
 
+void Bouton::setCle(std::string nouvelleCle)
+{
+    cle = std::move(nouvelleCle);
+}
+
 float Bouton::largeurIdeale() const
 {
-    sf::Text texte(police, traduction.texte(cle), tailleTexte);
-    return texte.getLocalBounds().size.x + 28.f;
+    return Dessin::largeurTexte(police, traduction.texte(cle), tailleTexte) + 32.f;
 }
 
 void Bouton::gererEvenement(const sf::Event& evenement)
@@ -52,7 +59,7 @@ void Bouton::gererEvenement(const sf::Event& evenement)
         if (relache->button != sf::Mouse::Button::Left)
             return;
 
-        bool declencher = presse && rect.contains(sf::Vector2f(relache->position));
+        const bool declencher = presse && actif && rect.contains(sf::Vector2f(relache->position));
         presse = false;
 
         if (declencher && action)
@@ -62,57 +69,98 @@ void Bouton::gererEvenement(const sf::Event& evenement)
 
 void Bouton::dessiner(sf::RenderTarget& cible) const
 {
-    sf::RectangleShape fond(rect.size);
-    fond.setPosition(rect.position);
+    const bool enfonce = presse && survol && actif;
+    const bool eclaire = survol && actif;
 
-    sf::Color couleurFond = Theme::bouton;
     sf::Color couleurTexte = Theme::texte;
 
     switch (style)
     {
         case StyleBouton::Primaire:
-            couleurFond = survol ? Theme::accentSurvol : Theme::accent;
+        {
+            const sf::Color haut = eclaire ? Theme::primaireSurvolHaut : Theme::primaireHaut;
+            const sf::Color bas = eclaire ? Theme::primaireSurvolBas : Theme::primaireBas;
+
+            if (eclaire)
+                Dessin::lueurRect(cible, rect, 9.f, Theme::cyan, 0.9f, 12.f);
+
+            Dessin::rectDegrade(cible, enfonce ? sf::FloatRect({rect.position.x + 1.f, rect.position.y + 1.f},
+                                                               {rect.size.x - 2.f, rect.size.y - 2.f})
+                                               : rect,
+                                9.f, haut, bas, Theme::estClair() ? haut : Dessin::avecAlpha(Theme::cyan, 0.8f), 1.f);
+            couleurTexte = sf::Color::White;
             break;
+        }
 
         case StyleBouton::Onglet:
-            if (selectionne)
-                couleurFond = Theme::accent;
-            else if (survol)
-                couleurFond = Theme::boutonSurvol;
+        {
+            if (Theme::estClair())
+            {
+                if (selectionne)
+                    Dessin::rectArrondi(cible, {{rect.position.x + 10.f, rect.position.y + rect.size.y - 2.f},
+                                                {rect.size.x - 20.f, 2.f}}, 0.f, Theme::texte);
+
+                couleurTexte = selectionne || eclaire ? Theme::texte : Theme::texteSecondaire;
+            }
+            else if (selectionne)
+            {
+                Dessin::rectDegrade(cible, rect, 8.f, Dessin::avecAlpha(Theme::cyan, 0.16f),
+                                    Dessin::avecAlpha(Theme::cyan, 0.04f));
+                Dessin::lueurRect(cible, {{rect.position.x + 8.f, rect.position.y + rect.size.y - 3.f},
+                                          {rect.size.x - 16.f, 2.f}}, 1.f, Theme::cyan, 1.f, 6.f);
+                Dessin::rectArrondi(cible, {{rect.position.x + 8.f, rect.position.y + rect.size.y - 3.f},
+                                            {rect.size.x - 16.f, 2.f}}, 1.f, Theme::cyan);
+                couleurTexte = Theme::cyan;
+            }
+            else if (eclaire)
+            {
+                Dessin::rectArrondi(cible, rect, 8.f, Dessin::avecAlpha(Theme::cyan, 0.07f));
+                couleurTexte = Theme::texte;
+            }
             else
             {
-                couleurFond = Theme::barreHaut;
                 couleurTexte = Theme::texteSecondaire;
             }
             break;
+        }
+
+        case StyleBouton::Discret:
+        {
+            Dessin::rectArrondi(cible, rect, 7.f,
+                                enfonce ? Theme::boutonPresse : (eclaire ? Theme::boutonSurvol : Theme::bouton),
+                                eclaire ? Dessin::avecAlpha(Theme::cyan, 0.7f) : Dessin::avecAlpha(Theme::bordure, 0.9f),
+                                1.f);
+            couleurTexte = eclaire ? Theme::cyan : Theme::texte;
+            break;
+        }
+
+        case StyleBouton::Danger:
+        {
+            Dessin::rectArrondi(cible, rect, 8.f,
+                                eclaire ? Dessin::avecAlpha(Theme::rouge, 0.22f)
+                                        : Dessin::avecAlpha(Theme::rouge, Theme::estClair() ? 0.f : 0.1f),
+                                Dessin::avecAlpha(Theme::rouge, eclaire ? 0.9f : 0.5f), 1.f);
+            couleurTexte = Theme::rouge;
+            break;
+        }
 
         case StyleBouton::Normal:
-            if (survol)
-                couleurFond = Theme::boutonSurvol;
+        {
+            if (eclaire)
+                Dessin::lueurRect(cible, rect, 8.f, Theme::cyan, 0.45f, 8.f);
+
+            Dessin::rectDegrade(cible, rect, 8.f,
+                                enfonce ? Theme::boutonPresse : (eclaire ? Theme::boutonSurvol : Theme::bouton),
+                                Theme::estClair() && !enfonce ? (eclaire ? Theme::boutonSurvol : Theme::bouton) : Theme::boutonPresse,
+                                eclaire ? Dessin::avecAlpha(Theme::estClair() ? Theme::texte : Theme::cyan, 0.8f)
+                                        : Theme::bordure, 1.f);
             break;
+        }
     }
 
-    if (presse && survol)
-        couleurFond = Theme::boutonPresse;
+    if (!actif)
+        couleurTexte = Theme::texteDesactive;
 
-    fond.setFillColor(couleurFond);
-
-    if (style == StyleBouton::Normal)
-    {
-        fond.setOutlineThickness(1.f);
-        fond.setOutlineColor(Theme::bordure);
-    }
-
-    cible.draw(fond);
-
-    sf::Text texte(police, traduction.texte(cle), tailleTexte);
-    texte.setFillColor(couleurTexte);
-
-    const sf::FloatRect bornes = texte.getLocalBounds();
-    texte.setOrigin({bornes.position.x + bornes.size.x / 2.f,
-                     bornes.position.y + bornes.size.y / 2.f});
-    texte.setPosition({std::round(rect.position.x + rect.size.x / 2.f),
-                       std::round(rect.position.y + rect.size.y / 2.f)});
-
-    cible.draw(texte);
+    Dessin::texteCentre(cible, police, traduction.texte(cle), tailleTexte,
+                        {rect.position.x + rect.size.x / 2.f, rect.position.y + rect.size.y / 2.f}, couleurTexte);
 }

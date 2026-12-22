@@ -2,43 +2,74 @@
 
 #include <SFML/Graphics/Color.hpp>
 
+enum class ModeTheme
+{
+    Sombre,     // neon
+    Clair       // minimalist: flat, no glow, no gradient, no grid
+};
+
+// Colours of the current theme. They change when appliquer() is called, so
+// read them while drawing instead of keeping copies.
 namespace Theme
 {
-    // Window chrome
-    inline constexpr sf::Color fond{23, 26, 36};
-    inline constexpr sf::Color barreHaut{17, 19, 27};
-    inline constexpr sf::Color panneau{30, 34, 47};
-    inline constexpr sf::Color canvas{36, 41, 56};
-    inline constexpr sf::Color grille{44, 50, 67};
-    inline constexpr sf::Color bordure{58, 65, 86};
-    inline constexpr sf::Color separateur{50, 56, 75};
+    void appliquer(ModeTheme mode);
+    void basculer();
+    ModeTheme mode();
+    bool estClair();
+
+    // Backgrounds
+    extern sf::Color fond;
+    extern sf::Color fondHaut;
+    extern sf::Color fondBas;
+    extern sf::Color barreHaut;
+    extern sf::Color barreBas;
+    extern sf::Color panneau;
+    extern sf::Color grille;
+    extern sf::Color bordure;
+    extern sf::Color separateur;
+    extern sf::Color popupHaut;
+    extern sf::Color popupBas;
+    extern sf::Color voile;
+
+    // Accents. `cyan` is the main accent of the theme, whatever its hue.
+    extern sf::Color cyan;
+    extern sf::Color violet;
+    extern sf::Color magenta;
+    extern sf::Color vert;
+    extern sf::Color ambre;
+    extern sf::Color rouge;
+    extern sf::Color bleu;
 
     // Text
-    inline constexpr sf::Color texte{230, 233, 240};
-    inline constexpr sf::Color texteSecondaire{150, 158, 180};
-    inline constexpr sf::Color texteDesactive{100, 107, 128};
+    extern sf::Color texte;
+    extern sf::Color texteSecondaire;
+    extern sf::Color texteDesactive;
+    extern sf::Color titreSection;
 
     // Controls
-    inline constexpr sf::Color bouton{48, 55, 75};
-    inline constexpr sf::Color boutonSurvol{60, 69, 94};
-    inline constexpr sf::Color boutonPresse{40, 46, 63};
-    inline constexpr sf::Color accent{74, 144, 226};
-    inline constexpr sf::Color accentSurvol{98, 163, 240};
-    inline constexpr sf::Color champ{22, 25, 35};
-    inline constexpr sf::Color champFocus{74, 144, 226};
+    extern sf::Color bouton;
+    extern sf::Color boutonSurvol;
+    extern sf::Color boutonPresse;
+    extern sf::Color primaireHaut;
+    extern sf::Color primaireBas;
+    extern sf::Color primaireSurvolHaut;
+    extern sf::Color primaireSurvolBas;
+    extern sf::Color champ;
 
     // Structure elements
-    inline constexpr sf::Color element{58, 65, 87};
-    inline constexpr sf::Color elementBordure{138, 147, 173};
-    inline constexpr sf::Color lien{138, 147, 173};
+    extern sf::Color elementHaut;
+    extern sf::Color elementBas;
+    extern sf::Color elementBordure;
+    extern sf::Color lien;
 
-    // States (match the animation step types planned for phase B)
-    inline constexpr sf::Color actif{74, 144, 226};     // inserted / current
-    inline constexpr sf::Color trouve{67, 181, 129};    // found / visited
-    inline constexpr sf::Color compare{240, 178, 50};   // compared
-    inline constexpr sf::Color supprime{229, 83, 75};   // deleted / error
+    // Element states
+    extern sf::Color actif;        // inserted / current
+    extern sf::Color trouve;       // found / visited / sorted
+    extern sf::Color compare;      // being compared
+    extern sf::Color supprime;     // being removed
+    extern sf::Color attenue;      // out of range
 
-    inline constexpr sf::Color succes{67, 181, 129};
-    inline constexpr sf::Color erreur{229, 83, 75};
-    inline constexpr sf::Color info{150, 158, 180};
+    extern sf::Color succes;
+    extern sf::Color erreur;
+    extern sf::Color info;
 }

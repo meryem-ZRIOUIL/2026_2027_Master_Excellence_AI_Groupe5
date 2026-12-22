@@ -9,6 +9,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
+option(DATAVIZ_BUILD_TESTS "Build the test programs" ON)
+
 # ------------------------------------------------------------------
 # SFML 3: use an installed copy if there is one, otherwise download
 # and build it with the project (first configure takes a few minutes).
@@ -30,12 +32,10 @@ if(NOT SFML_FOUND)
     FetchContent_MakeAvailable(SFML)
 endif()
 
-add_executable(DataVizUIT
-    src/main.cpp
-
-    src/application/Application.cpp
-    src/application/Controleur.cpp
-
+# ------------------------------------------------------------------
+# Core: data structures, algorithms and animation logic (no SFML).
+# ------------------------------------------------------------------
+add_library(dataviz_core STATIC
     src/structures/StructureDonnees.cpp
     src/structures/Array.cpp
     src/structures/NoeudListe.cpp
@@ -48,25 +48,56 @@ add_executable(DataVizUIT
     src/structures/Arete.cpp
     src/structures/Graph.cpp
 
+    src/animation/Instantane.cpp
+    src/animation/MoteurAnimation.cpp
+    src/animation/Scenarios.cpp
+
+    src/algorithms/Algorithme.cpp
+    src/algorithms/BubbleSort.cpp
+    src/algorithms/EtapeExecution.cpp
+    src/algorithms/AlgorithmesTri.cpp
+    src/algorithms/AlgorithmesRecherche.cpp
+    src/algorithms/AlgorithmesArbre.cpp
+    src/algorithms/AlgorithmesGraphe.cpp
+    src/algorithms/GestionnaireAlgorithmes.cpp
+)
+
+target_include_directories(dataviz_core PUBLIC include)
+
+# ------------------------------------------------------------------
+# Application
+# ------------------------------------------------------------------
+add_executable(DataVizUIT
+    src/main.cpp
+
+    src/application/Application.cpp
+    src/application/Controleur.cpp
+
+    src/animation/EtapeAnimation.cpp
+
+    src/visualization/Dessin.cpp
+    src/visualization/Theme.cpp
     src/visualization/Traduction.cpp
     src/visualization/Visualiseur.cpp
     src/visualization/Interface.cpp
+    src/visualization/PageAccueil.cpp
     src/visualization/ui/Bouton.cpp
+    src/visualization/ui/BoutonIcone.cpp
     src/visualization/ui/ChampTexte.cpp
     src/visualization/ui/Etiquette.cpp
-
-    # Algorithms
-    src/algorithms/BubbleSort.cpp
-    src/algorithms/EtapeExecution.cpp
+    src/visualization/ui/Glissiere.cpp
+    src/visualization/ui/MenuContextuel.cpp
+    src/visualization/ui/BoiteDialogue.cpp
 )
 
-target_include_directories(DataVizUIT PRIVATE include)
-target_link_libraries(DataVizUIT PRIVATE SFML::Graphics)
+target_link_libraries(DataVizUIT PRIVATE dataviz_core SFML::Graphics)
 target_compile_definitions(DataVizUIT PRIVATE DATAVIZ_ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets")
 
 if(MSVC)
+    target_compile_options(dataviz_core PRIVATE /W4 /utf-8)
     target_compile_options(DataVizUIT PRIVATE /W4 /utf-8)
 else()
+    target_compile_options(dataviz_core PRIVATE -Wall -Wextra)
     target_compile_options(DataVizUIT PRIVATE -Wall -Wextra)
 endif()
 
@@ -76,7 +107,22 @@ if(MINGW)
     target_link_options(DataVizUIT PRIVATE -static)
 endif()
 
-# Copy the assets (font) next to the executable.
+# Copy the assets (fonts) next to the executable.
 add_custom_command(TARGET DataVizUIT POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:DataVizUIT>/assets)
+
+# ------------------------------------------------------------------
+# Tests (run with: ctest --test-dir build)
+# ------------------------------------------------------------------
+if(DATAVIZ_BUILD_TESTS)
+    enable_testing()
+
+    add_executable(test_algorithmes tests/test_algorithmes.cpp)
+    target_link_libraries(test_algorithmes PRIVATE dataviz_core)
+    add_test(NAME algorithmes COMMAND test_algorithmes)
+
+    add_executable(test_bubble_sort tests/test_bubble_sort.cpp)
+    target_link_libraries(test_bubble_sort PRIVATE dataviz_core)
+    add_test(NAME bubble_sort COMMAND test_bubble_sort)
+endif()
