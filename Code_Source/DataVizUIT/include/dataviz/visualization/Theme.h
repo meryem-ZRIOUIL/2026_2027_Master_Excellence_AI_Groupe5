@@ -2,54 +2,74 @@
 
 #include <SFML/Graphics/Color.hpp>
 
-// Neon / sci-fi palette.
+enum class ModeTheme
+{
+    Sombre,     // neon
+    Clair       // minimalist: flat, no glow, no gradient, no grid
+};
+
+// Colours of the current theme. They change when appliquer() is called, so
+// read them while drawing instead of keeping copies.
 namespace Theme
 {
-    // Backgrounds
-    inline constexpr sf::Color fond{6, 9, 22};
-    inline constexpr sf::Color fondHaut{12, 20, 46};
-    inline constexpr sf::Color fondBas{4, 6, 16};
-    inline constexpr sf::Color barreHaut{8, 13, 32};
-    inline constexpr sf::Color panneau{10, 16, 38};
-    inline constexpr sf::Color verre{14, 22, 50, 235};
-    inline constexpr sf::Color canvas{8, 13, 30};
-    inline constexpr sf::Color grille{18, 30, 62};
-    inline constexpr sf::Color bordure{34, 58, 106};
-    inline constexpr sf::Color separateur{24, 40, 78};
+    void appliquer(ModeTheme mode);
+    void basculer();
+    ModeTheme mode();
+    bool estClair();
 
-    // Neon accents
-    inline constexpr sf::Color cyan{0, 229, 255};
-    inline constexpr sf::Color violet{157, 92, 255};
-    inline constexpr sf::Color magenta{255, 61, 203};
-    inline constexpr sf::Color vert{43, 255, 166};
-    inline constexpr sf::Color ambre{255, 200, 87};
-    inline constexpr sf::Color rouge{255, 77, 109};
+    // Backgrounds
+    extern sf::Color fond;
+    extern sf::Color fondHaut;
+    extern sf::Color fondBas;
+    extern sf::Color barreHaut;
+    extern sf::Color barreBas;
+    extern sf::Color panneau;
+    extern sf::Color grille;
+    extern sf::Color bordure;
+    extern sf::Color separateur;
+    extern sf::Color popupHaut;
+    extern sf::Color popupBas;
+    extern sf::Color voile;
+
+    // Accents. `cyan` is the main accent of the theme, whatever its hue.
+    extern sf::Color cyan;
+    extern sf::Color violet;
+    extern sf::Color magenta;
+    extern sf::Color vert;
+    extern sf::Color ambre;
+    extern sf::Color rouge;
+    extern sf::Color bleu;
 
     // Text
-    inline constexpr sf::Color texte{226, 236, 255};
-    inline constexpr sf::Color texteSecondaire{128, 152, 196};
-    inline constexpr sf::Color texteDesactive{70, 90, 132};
+    extern sf::Color texte;
+    extern sf::Color texteSecondaire;
+    extern sf::Color texteDesactive;
+    extern sf::Color titreSection;
 
     // Controls
-    inline constexpr sf::Color bouton{20, 32, 68};
-    inline constexpr sf::Color boutonSurvol{28, 48, 98};
-    inline constexpr sf::Color boutonPresse{14, 24, 52};
-    inline constexpr sf::Color champ{5, 9, 22};
+    extern sf::Color bouton;
+    extern sf::Color boutonSurvol;
+    extern sf::Color boutonPresse;
+    extern sf::Color primaireHaut;
+    extern sf::Color primaireBas;
+    extern sf::Color primaireSurvolHaut;
+    extern sf::Color primaireSurvolBas;
+    extern sf::Color champ;
 
     // Structure elements
-    inline constexpr sf::Color elementHaut{34, 54, 104};
-    inline constexpr sf::Color elementBas{18, 30, 66};
-    inline constexpr sf::Color elementBordure{82, 112, 178};
-    inline constexpr sf::Color lien{84, 112, 176};
+    extern sf::Color elementHaut;
+    extern sf::Color elementBas;
+    extern sf::Color elementBordure;
+    extern sf::Color lien;
 
     // Element states
-    inline constexpr sf::Color actif = cyan;        // inserted / current
-    inline constexpr sf::Color trouve = vert;       // found / visited / sorted
-    inline constexpr sf::Color compare = ambre;     // being compared
-    inline constexpr sf::Color supprime = rouge;    // being removed
-    inline constexpr sf::Color attenue{48, 62, 96}; // out of range
+    extern sf::Color actif;        // inserted / current
+    extern sf::Color trouve;       // found / visited / sorted
+    extern sf::Color compare;      // being compared
+    extern sf::Color supprime;     // being removed
+    extern sf::Color attenue;      // out of range
 
-    inline constexpr sf::Color succes = vert;
-    inline constexpr sf::Color erreur = rouge;
-    inline constexpr sf::Color info{128, 152, 196};
+    extern sf::Color succes;
+    extern sf::Color erreur;
+    extern sf::Color info;
 }

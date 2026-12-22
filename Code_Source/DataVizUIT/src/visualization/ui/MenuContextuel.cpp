@@ -158,8 +158,8 @@ void MenuContextuel::dessiner(sf::RenderTarget& cible) const
     fond.position.y += decalage;
 
     Dessin::lueurRect(cible, fond, 10.f, Theme::cyan, 0.5f * alpha, 14.f);
-    Dessin::rectDegrade(cible, fond, 10.f, Dessin::avecAlpha(sf::Color(20, 32, 68), alpha),
-                        Dessin::avecAlpha(sf::Color(9, 15, 36), alpha), Dessin::avecAlpha(Theme::cyan, 0.6f * alpha), 1.f);
+    Dessin::rectDegrade(cible, fond, 10.f, Dessin::avecAlpha(Theme::popupHaut, alpha),
+                        Dessin::avecAlpha(Theme::popupBas, alpha), Dessin::avecAlpha(Theme::estClair() ? Theme::elementBordure : Theme::cyan, 0.6f * alpha), 1.f);
 
     float y = fond.position.y + 6.f;
 
@@ -196,7 +196,7 @@ void MenuContextuel::dessiner(sf::RenderTarget& cible) const
             if (!actif)
                 couleurTexte = Theme::texteDesactive;
             else if (eclaire)
-                couleurTexte = danger ? sf::Color(255, 140, 160) : Theme::cyan;
+                couleurTexte = danger ? Dessin::eclaircir(Theme::rouge, Theme::estClair() ? 0.f : 0.4f) : Theme::cyan;
 
             Dessin::texteGauche(cible, polices.texte, traduction.formater(item.cle, item.arguments), 14,
                                 {fond.position.x + 20.f, y + h / 2.f}, Dessin::avecAlpha(couleurTexte, alpha));

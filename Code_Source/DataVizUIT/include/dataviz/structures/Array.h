@@ -14,6 +14,7 @@ public:
     int obtenir(int position) const;
     int rechercher(int valeur) const;
     void echanger(int i, int j);
+    bool deplacer(int origine, int destination);    // `destination` is the final index
     void vider() override;
     void afficher() const;
 

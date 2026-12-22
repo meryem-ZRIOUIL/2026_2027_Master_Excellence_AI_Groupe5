@@ -43,6 +43,10 @@ namespace Dessin
     void fleche(sf::RenderTarget& cible, sf::Vector2f a, sf::Vector2f b, float epaisseur,
                 sf::Color couleur, float tailleTete = 11.f);
 
+    // Cubic Bezier ribbon, used for the links that stretch while dragging.
+    void courbe(sf::RenderTarget& cible, sf::Vector2f a, sf::Vector2f controleA, sf::Vector2f controleB,
+                sf::Vector2f b, float epaisseur, sf::Color couleur, bool avecTete = false);
+
     void texteCentre(sf::RenderTarget& cible, const sf::Font& police, const sf::String& contenu,
                      unsigned int taille, sf::Vector2f centre, sf::Color couleur);
     void texteGauche(sf::RenderTarget& cible, const sf::Font& police, const sf::String& contenu,

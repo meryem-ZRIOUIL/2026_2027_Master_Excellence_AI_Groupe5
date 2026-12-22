@@ -21,6 +21,7 @@ public:
     bool supprimer(int position);
     int obtenir(int position) const;
     void inverser();
+    bool deplacer(int origine, int destination);    // relinks the node, `destination` is the final position
     int rechercher(int valeur) const;
     void afficher() const;
     void vider() override;

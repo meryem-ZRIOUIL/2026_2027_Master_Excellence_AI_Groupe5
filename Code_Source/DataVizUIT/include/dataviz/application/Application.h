@@ -3,6 +3,7 @@
 #include "dataviz/application/Controleur.h"
 #include "dataviz/visualization/PageAccueil.h"
 #include "dataviz/visualization/Polices.h"
+#include "dataviz/visualization/Theme.h"
 #include "dataviz/visualization/Traduction.h"
 
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -23,7 +24,10 @@ private:
     };
 
     sf::RenderWindow fenetre;
-    Polices polices;
+    Polices polices;            // fonts in use, referenced by every widget
+    Polices policesSombre;
+    Polices policesClair;
+    ModeTheme themeApplique = ModeTheme::Sombre;
     Traduction traduction;
     std::unique_ptr<Controleur> controleur;
     std::unique_ptr<PageAccueil> accueil;
@@ -35,8 +39,9 @@ private:
     bool fonduEntrant = true;
 
     bool chargerPolices();
-    bool creerFenetre();
+    bool creerFenetre(bool redimensionnable = true);
     void construire();
+    void appliquerTheme();
     void demanderEcran(Ecran cible, TypeStructure structure = TypeStructure::Array);
     void traiterEvenement(const sf::Event& evenement);
     void mettreAJour(float dt);

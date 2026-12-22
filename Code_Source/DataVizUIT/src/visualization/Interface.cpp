@@ -57,14 +57,14 @@ namespace
         void dessiner(sf::RenderTarget& cible) const override
         {
             sf::Text texte(polices.titre, traduction.texte(cle), 11);
-            texte.setFillColor(Theme::cyan);
-            texte.setLetterSpacing(1.8f);
+            texte.setFillColor(Theme::titreSection);
+            texte.setLetterSpacing(Theme::estClair() ? 1.3f : 1.8f);
             texte.setPosition({position.x, position.y});
             cible.draw(texte);
 
             const float fin = position.x + texte.getLocalBounds().size.x + 10.f;
             Dessin::ligne(cible, {fin, position.y + 8.f}, {position.x + largeur, position.y + 8.f}, 1.f,
-                          Dessin::avecAlpha(Theme::cyan, 0.3f));
+                          Theme::estClair() ? Theme::separateur : Dessin::avecAlpha(Theme::cyan, 0.3f));
         }
     };
 }
@@ -93,6 +93,9 @@ Interface::Interface(const Polices& polices, Traduction& traduction, Controleur&
             demanderReconstruction();
         });
     boutonLangue->setTailleTexte(13);
+
+    boutonTheme = std::make_unique<Bouton>(polices.texte, traduction, "theme.versClair", []() { Theme::basculer(); });
+    boutonTheme->setTailleTexte(13);
 
     boutonAccueil = std::make_unique<BoutonIcone>(Icone::Accueil, [this]() { this->controleur.retourAccueil(); });
 
@@ -141,6 +144,10 @@ void Interface::disposerBarreHaut()
 
     const float largeurLangue = boutonLangue->largeurIdeale();
     boutonLangue->setRect({{taille.x - largeurLangue - 16.f, 15.f}, {largeurLangue, HAUTEUR_BARRE - 30.f}});
+
+    boutonTheme->setCle(Theme::estClair() ? "theme.versSombre" : "theme.versClair");
+    const float largeurTheme = boutonTheme->largeurIdeale();
+    boutonTheme->setRect({{taille.x - largeurLangue - largeurTheme - 24.f, 15.f}, {largeurTheme, HAUTEUR_BARRE - 30.f}});
 }
 
 void Interface::disposerLecture()
@@ -699,6 +706,7 @@ bool Interface::gererEvenement(const sf::Event& evenement)
         onglet->gererEvenement(evenement);
 
     boutonLangue->gererEvenement(evenement);
+    boutonTheme->gererEvenement(evenement);
     boutonAccueil->gererEvenement(evenement);
 
     boutonPrecedent->gererEvenement(evenement);
@@ -769,27 +777,29 @@ void Interface::dessinerPopups(sf::RenderTarget& cible) const
 
 void Interface::dessinerBarreHaut(sf::RenderTarget& cible) const
 {
-    Dessin::degradeVertical(cible, {{0.f, 0.f}, {taille.x, HAUTEUR_BARRE}}, Theme::barreHaut, Theme::fondBas);
+    Dessin::degradeVertical(cible, {{0.f, 0.f}, {taille.x, HAUTEUR_BARRE}}, Theme::barreHaut, Theme::barreBas);
 
     // Animated neon line under the bar
     const float pulse = 0.5f + 0.5f * std::sin(temps * 1.6f);
     Dessin::ligne(cible, {0.f, HAUTEUR_BARRE - 1.f}, {taille.x, HAUTEUR_BARRE - 1.f}, 1.f, Theme::separateur);
     const float x = std::fmod(temps * 220.f, taille.x + 300.f) - 150.f;
-    Dessin::ligne(cible, {std::max(0.f, x - 120.f), HAUTEUR_BARRE - 1.f}, {std::min(taille.x, x + 120.f), HAUTEUR_BARRE - 1.f},
+    if (!Theme::estClair())
+        Dessin::ligne(cible, {std::max(0.f, x - 120.f), HAUTEUR_BARRE - 1.f}, {std::min(taille.x, x + 120.f), HAUTEUR_BARRE - 1.f},
                   2.f, Dessin::avecAlpha(Theme::cyan, 0.35f + 0.4f * pulse));
 
     boutonAccueil->dessiner(cible);
 
-    sf::Text logo(polices.titre, "DATAVIZ", 19);
+    const bool clair = Theme::estClair();
+    sf::Text logo(polices.titre, clair ? "DataViz" : "DATAVIZ", 19);
     logo.setFillColor(Theme::texte);
-    logo.setLetterSpacing(1.5f);
+    logo.setLetterSpacing(clair ? 1.f : 1.5f);
     logo.setPosition({60.f, 11.f});
     cible.draw(logo);
 
     sf::Text suffixe(polices.titre, "UIT", 19);
-    suffixe.setFillColor(Theme::cyan);
-    suffixe.setLetterSpacing(1.5f);
-    suffixe.setPosition({60.f + logo.getLocalBounds().size.x + 6.f, 11.f});
+    suffixe.setFillColor(clair ? Theme::texte : Theme::cyan);
+    suffixe.setLetterSpacing(clair ? 1.f : 1.5f);
+    suffixe.setPosition({60.f + logo.getLocalBounds().size.x + (clair ? 2.f : 6.f), 11.f});
     cible.draw(suffixe);
 
     Dessin::texteGauche(cible, polices.texte, traduction.texte("app.sousTitre"), 10,
@@ -799,13 +809,14 @@ void Interface::dessinerBarreHaut(sf::RenderTarget& cible) const
         onglet->dessiner(cible);
 
     boutonLangue->dessiner(cible);
+    boutonTheme->dessiner(cible);
 }
 
 void Interface::dessinerPanneau(sf::RenderTarget& cible) const
 {
     const float hauteur = taille.y - HAUTEUR_BARRE - HAUTEUR_STATUT;
 
-    Dessin::degradeVertical(cible, {{0.f, HAUTEUR_BARRE}, {LARGEUR_PANNEAU, hauteur}}, Theme::panneau, Theme::fondBas);
+    Dessin::degradeVertical(cible, {{0.f, HAUTEUR_BARRE}, {LARGEUR_PANNEAU, hauteur}}, Theme::panneau, Theme::barreBas);
     Dessin::ligne(cible, {LARGEUR_PANNEAU - 1.f, HAUTEUR_BARRE}, {LARGEUR_PANNEAU - 1.f, HAUTEUR_BARRE + hauteur}, 1.f,
                   Theme::separateur);
 
@@ -818,7 +829,7 @@ void Interface::dessinerLecture(sf::RenderTarget& cible) const
     const sf::FloatRect canvas = getZoneCanvas();
     const float y = canvas.position.y + canvas.size.y;
 
-    Dessin::degradeVertical(cible, {{canvas.position.x, y}, {canvas.size.x, HAUTEUR_LECTURE}}, Theme::barreHaut, Theme::fondBas);
+    Dessin::degradeVertical(cible, {{canvas.position.x, y}, {canvas.size.x, HAUTEUR_LECTURE}}, Theme::barreHaut, Theme::barreBas);
     Dessin::ligne(cible, {canvas.position.x, y}, {canvas.position.x + canvas.size.x, y}, 1.f, Theme::separateur);
 
     const MoteurAnimation& moteur = controleur.getMoteur();
@@ -850,7 +861,7 @@ void Interface::dessinerLecture(sf::RenderTarget& cible) const
         Dessin::lueurRect(cible, {rectProgression.position, {largeurRemplie, rectProgression.size.y}}, 5.f,
                           Theme::cyan, 0.5f, 6.f);
         Dessin::rectDegrade(cible, {rectProgression.position, {largeurRemplie, rectProgression.size.y}}, 5.f,
-                            Theme::cyan, Theme::violet);
+                            Theme::cyan, Theme::estClair() ? Theme::cyan : Theme::violet);
 
         char compteur[32];
         std::snprintf(compteur, sizeof(compteur), "%d / %d", std::max(0, moteur.getCourante() + 1), moteur.getTotal());
@@ -868,7 +879,7 @@ void Interface::dessinerStatut(sf::RenderTarget& cible) const
 {
     const float y = taille.y - HAUTEUR_STATUT;
 
-    Dessin::degradeVertical(cible, {{0.f, y}, {taille.x, HAUTEUR_STATUT}}, Theme::barreHaut, Theme::fondBas);
+    Dessin::degradeVertical(cible, {{0.f, y}, {taille.x, HAUTEUR_STATUT}}, Theme::barreHaut, Theme::barreBas);
     Dessin::ligne(cible, {0.f, y}, {taille.x, y}, 1.f, Theme::separateur);
 
     const Message& message = controleur.getMessage();

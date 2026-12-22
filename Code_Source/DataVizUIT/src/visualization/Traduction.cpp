@@ -16,6 +16,8 @@ namespace
             // ---------- Application ----------
             {"app.sousTitre", {"VISUALISEUR DE STRUCTURES DE DONNÉES", "DATA STRUCTURES VISUALIZER"}},
             {"langue.bouton", {"Langue : FR", "Language: EN"}},
+            {"theme.versClair", {"Thème clair", "Light theme"}},
+            {"theme.versSombre", {"Thème sombre", "Dark theme"}},
 
             // ---------- Home page ----------
             {"accueil.sousTitre", {"Visualisez et animez les structures de données et les algorithmes",
@@ -25,8 +27,11 @@ namespace
             {"accueil.choisir", {"CHOISISSEZ UNE STRUCTURE", "CHOOSE A STRUCTURE"}},
             {"accueil.guide", {"Guide", "Guide"}},
             {"accueil.quitter", {"Quitter", "Quit"}},
-            {"accueil.credits", {"Groupe 5  ·  Master Excellence AI  ·  2026 / 2027",
-                                 "Group 5  ·  Master Excellence AI  ·  2026 / 2027"}},
+            {"accueil.boutonCredits", {"Crédits", "Credits"}},
+
+            {"credits.titre", {"Crédits", "Credits"}},
+            {"credits.projet", {"Projet réalisé par le Groupe 5", "Project built by Group 5"}},
+            {"credits.code", {"Code Apogée : {0}", "Apogée code: {0}"}},
 
             {"carte.array.desc", {"Cases numérotées : accès direct à chaque élément par son indice.",
                                   "Numbered slots: direct access to every element by its index."}},
@@ -55,6 +60,8 @@ namespace
                          "Right-click an element or the background: a menu offers the actions (insert, delete, search...)."}},
             {"guide.2", {"Clic gauche pour sélectionner un élément, puis la touche Suppr pour le supprimer.",
                          "Left-click to select an element, then press Delete to remove it."}},
+            {"guide.7", {"Glissez un élément du tableau ou de la liste vers une autre place. Tirez le sommet de la pile ou le début de la file pour le retirer.",
+                         "Drag an array or list element to another place. Pull out the top of the stack or the front of the queue to remove it."}},
             {"guide.3", {"Graphe : glissez les sommets, double-clic sur le fond pour ajouter un sommet, clic droit sur un sommet pour créer une arête.",
                          "Graph: drag vertices, double-click the background to add a vertex, right-click a vertex to create an edge."}},
             {"guide.4", {"Lancez un algorithme depuis le panneau de gauche : l'animation montre chaque étape avec une explication.",
@@ -171,7 +178,10 @@ namespace
                              "Empty structure: right-click here to insert an element, or use the left panel."}},
             {"canvas.taille", {"Taille : {0}", "Size: {0}"}},
             {"canvas.graphe", {"Sommets : {0}   Arêtes : {1}", "Vertices: {0}   Edges: {1}"}},
-            {"aide.clicDroit", {"Clic droit : actions", "Right-click: actions"}},
+            {"aide.clicDroit", {"Glisser : déplacer  ·  Clic droit : actions", "Drag: move  ·  Right-click: actions"}},
+            {"aide.pile", {"Tirez le sommet pour dépiler  ·  Clic droit : actions", "Pull the top out to pop  ·  Right-click: actions"}},
+            {"aide.file", {"Tirez le premier pour défiler  ·  Clic droit : actions", "Pull the front out to dequeue  ·  Right-click: actions"}},
+            {"aide.arbre", {"Clic droit : actions", "Right-click: actions"}},
             {"aide.graphe", {"Clic droit : actions  ·  Double-clic : ajouter un sommet  ·  Glisser : déplacer",
                              "Right-click: actions  ·  Double-click: add a vertex  ·  Drag: move"}},
             {"legende.actif", {"Actif / inséré", "Active / inserted"}},
@@ -273,6 +283,20 @@ namespace
 
             {"msg.arrayInsere", {"Valeur {0} insérée à l'indice {1}.", "Value {0} inserted at index {1}."}},
             {"msg.arraySupprime", {"Valeur {0} supprimée de l'indice {1}.", "Value {0} removed from index {1}."}},
+            {"msg.glisse", {"{0} : de la place {1} vers la place {2}. Relâchez pour déposer, Échap pour annuler.",
+                            "{0}: from place {1} to place {2}. Release to drop, Esc to cancel."}},
+            {"msg.glisseAnnulee", {"Aucun déplacement.", "Nothing moved."}},
+            {"msg.deplace", {"{0} déplacé de l'indice {1} à l'indice {2}.", "{0} moved from index {1} to index {2}."}},
+            {"msg.deplaceListe", {"Nœud {0} déplacé de la position {1} à la position {2} : seuls les pointeurs changent.",
+                                  "Node {0} moved from position {1} to position {2}: only the pointers change."}},
+            {"msg.glissePile", {"Tirez {0} hors de la pile pour le dépiler.", "Pull {0} out of the stack to pop it."}},
+            {"msg.glisseDepiler", {"Relâchez pour dépiler {0}.", "Release to pop {0}."}},
+            {"msg.glisseFile", {"Tirez {0} hors de la file pour le défiler.", "Pull {0} out of the queue to dequeue it."}},
+            {"msg.glisseDefiler", {"Relâchez pour défiler {0}.", "Release to dequeue {0}."}},
+            {"msg.glisseArbre", {"Le nœud {0} reste lié à son parent et à ses enfants.", "Node {0} stays linked to its parent and children."}},
+            {"msg.arbreFixe", {"{0} revient à sa place : dans l'ordre infixe, il est entre {1} et {2}.",
+                               "{0} goes back to its place: in sorted order it sits between {1} and {2}."}},
+
             {"msg.arrayLu", {"Élément à l'indice {0} : {1}.", "Element at index {0}: {1}."}},
             {"msg.introuvable", {"Valeur {0} introuvable après {1} comparaison(s).", "Value {0} not found after {1} comparison(s)."}},
 

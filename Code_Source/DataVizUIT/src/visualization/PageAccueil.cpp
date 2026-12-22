@@ -16,6 +16,20 @@ namespace
     constexpr int NOMBRE_PARTICULES = 70;
     constexpr float PORTEE_LIEN = 150.f;
 
+    sf::Color accentDe(TypeStructure type)
+    {
+        switch (type)
+        {
+            case TypeStructure::Array:            return Theme::cyan;
+            case TypeStructure::LinkedList:       return Theme::violet;
+            case TypeStructure::Stack:            return Theme::magenta;
+            case TypeStructure::Queue:            return Theme::ambre;
+            case TypeStructure::BinarySearchTree: return Theme::vert;
+            case TypeStructure::Graph:            return Theme::bleu;
+        }
+        return Theme::cyan;
+    }
+
     float aleatoire(float minimum, float maximum)
     {
         return minimum + (maximum - minimum) * static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
@@ -33,26 +47,36 @@ PageAccueil::PageAccueil(const Polices& polices, Traduction& traduction)
         const char* nom;
         const char* description;
         const char* algorithmes;
-        sf::Color accent;
     } definitions[] = {
-        {TypeStructure::Array, "onglet.array", "carte.array.desc", "carte.array.algos", Theme::cyan},
-        {TypeStructure::LinkedList, "onglet.liste", "carte.liste.desc", "carte.liste.algos", Theme::violet},
-        {TypeStructure::Stack, "onglet.pile", "carte.pile.desc", "carte.pile.algos", Theme::magenta},
-        {TypeStructure::Queue, "onglet.file", "carte.file.desc", "carte.file.algos", Theme::ambre},
-        {TypeStructure::BinarySearchTree, "onglet.arbre", "carte.arbre.desc", "carte.arbre.algos", Theme::vert},
-        {TypeStructure::Graph, "onglet.graphe", "carte.graphe.desc", "carte.graphe.algos", sf::Color(90, 160, 255)},
+        {TypeStructure::Array, "onglet.array", "carte.array.desc", "carte.array.algos"},
+        {TypeStructure::LinkedList, "onglet.liste", "carte.liste.desc", "carte.liste.algos"},
+        {TypeStructure::Stack, "onglet.pile", "carte.pile.desc", "carte.pile.algos"},
+        {TypeStructure::Queue, "onglet.file", "carte.file.desc", "carte.file.algos"},
+        {TypeStructure::BinarySearchTree, "onglet.arbre", "carte.arbre.desc", "carte.arbre.algos"},
+        {TypeStructure::Graph, "onglet.graphe", "carte.graphe.desc", "carte.graphe.algos"},
     };
 
     for (const auto& d : definitions)
-        cartes.push_back({d.type, {}, d.nom, d.description, d.algorithmes, d.accent});
+        cartes.push_back({d.type, {}, d.nom, d.description, d.algorithmes});
 
     boutonLangue = std::make_unique<Bouton>(polices.texte, traduction, "langue.bouton",
-                                            [this]() { this->traduction.basculer(); });
+                                            [this]()
+                                            {
+                                                this->traduction.basculer();
+                                                disposer();
+                                            });
     boutonLangue->setTailleTexte(13);
 
     boutonGuide = std::make_unique<Bouton>(polices.texte, traduction, "accueil.guide",
-                                           [this]() { guideOuvert = true; });
+                                           [this]() { fenetreOuverte = Fenetre::Guide; });
     boutonGuide->setTailleTexte(13);
+
+    boutonCredits = std::make_unique<Bouton>(polices.texte, traduction, "accueil.boutonCredits",
+                                             [this]() { fenetreOuverte = Fenetre::Credits; });
+    boutonCredits->setTailleTexte(13);
+
+    boutonTheme = std::make_unique<Bouton>(polices.texte, traduction, "theme.versClair", []() { Theme::basculer(); });
+    boutonTheme->setTailleTexte(13);
 
     boutonQuitter = std::make_unique<Bouton>(polices.texte, traduction, "accueil.quitter",
                                              [this]() { if (surQuitter) surQuitter(); }, StyleBouton::Danger);
@@ -89,7 +113,7 @@ void PageAccueil::setSurQuitter(std::function<void()> action)
 void PageAccueil::reinitialiser()
 {
     age = 0.f;
-    guideOuvert = false;
+    fenetreOuverte = Fenetre::Aucune;
 }
 
 void PageAccueil::disposer()
@@ -97,6 +121,19 @@ void PageAccueil::disposer()
     constexpr int colonnes = 3;
     constexpr float espace = 22.f;
     const float margeX = std::clamp(taille.x * 0.1f, 60.f, 150.f);
+    if (Theme::estClair())
+    {
+        const float haut = 236.f;
+        const float hauteurLigne = std::clamp((taille.y - haut - 100.f) / static_cast<float>(cartes.size()), 60.f, 84.f);
+
+        for (std::size_t i = 0; i < cartes.size(); i++)
+            cartes[i].rect = sf::FloatRect({margeX, haut + static_cast<float>(i) * hauteurLigne},
+                                           {taille.x - 2.f * margeX, hauteurLigne});
+
+        disposerBoutons(margeX);
+        return;
+    }
+
     const float debutY = 292.f;
     const float disponible = taille.y - debutY - 86.f;
     const float hauteurCarte = std::clamp((disponible - espace) / 2.f, 128.f, 176.f);
@@ -110,6 +147,13 @@ void PageAccueil::disposer()
                                        {largeurCarte, hauteurCarte});
     }
 
+    disposerBoutons(margeX);
+}
+
+void PageAccueil::disposerBoutons(float margeX)
+{
+    boutonTheme->setCle(Theme::estClair() ? "theme.versSombre" : "theme.versClair");
+
     const float yBoutons = taille.y - 56.f;
     const float largeurQuitter = std::max(110.f, boutonQuitter->largeurIdeale());
     const float largeurGuide = std::max(110.f, boutonGuide->largeurIdeale());
@@ -117,7 +161,13 @@ void PageAccueil::disposer()
 
     boutonQuitter->setRect({{taille.x - margeX - largeurQuitter, yBoutons}, {largeurQuitter, 36.f}});
     boutonLangue->setRect({{taille.x - margeX - largeurQuitter - 12.f - largeurLangue, yBoutons}, {largeurLangue, 36.f}});
+    const float largeurTheme = std::max(110.f, boutonTheme->largeurIdeale());
+    const float largeurCredits = std::max(110.f, boutonCredits->largeurIdeale());
+
+    boutonTheme->setRect({{taille.x - margeX - largeurQuitter - largeurLangue - largeurTheme - 24.f, yBoutons},
+                          {largeurTheme, 36.f}});
     boutonGuide->setRect({{margeX, yBoutons}, {largeurGuide, 36.f}});
+    boutonCredits->setRect({{margeX + largeurGuide + 12.f, yBoutons}, {largeurCredits, 36.f}});
 }
 
 // ==========================================
@@ -126,14 +176,14 @@ void PageAccueil::disposer()
 
 void PageAccueil::gererEvenement(const sf::Event& evenement)
 {
-    if (guideOuvert)
+    if (fenetreOuverte != Fenetre::Aucune)
     {
         if (evenement.is<sf::Event::MouseButtonPressed>())
-            guideOuvert = false;
+            fenetreOuverte = Fenetre::Aucune;
         else if (const auto* touche = evenement.getIf<sf::Event::KeyPressed>())
         {
             if (touche->code == sf::Keyboard::Key::Escape || touche->code == sf::Keyboard::Key::Enter)
-                guideOuvert = false;
+                fenetreOuverte = Fenetre::Aucune;
         }
 
         return;
@@ -141,6 +191,8 @@ void PageAccueil::gererEvenement(const sf::Event& evenement)
 
     boutonLangue->gererEvenement(evenement);
     boutonGuide->gererEvenement(evenement);
+    boutonCredits->gererEvenement(evenement);
+    boutonTheme->gererEvenement(evenement);
     boutonQuitter->gererEvenement(evenement);
 
     if (const auto* mouvement = evenement.getIf<sf::Event::MouseMoved>())
@@ -392,7 +444,7 @@ void PageAccueil::dessinerCarte(sf::RenderTarget& cible, const Carte& carte, int
     rect.position.y += decalage;
 
     const float alpha = entree;
-    const sf::Color accent = carte.accent;
+    const sf::Color accent = accentDe(carte.type);
 
     if (carte.survol > 0.01f)
         Dessin::lueurRect(cible, rect, 14.f, accent, (0.35f + 0.5f * carte.survol) * alpha, 20.f);
@@ -441,25 +493,74 @@ void PageAccueil::dessinerCarte(sf::RenderTarget& cible, const Carte& carte, int
                         Dessin::avecAlpha(accent, 0.55f * alpha));
 }
 
-void PageAccueil::dessinerGuide(sf::RenderTarget& cible) const
+sf::FloatRect PageAccueil::dessinerFenetre(sf::RenderTarget& cible, const std::string& cleTitre,
+                                           sf::Vector2f dimensions) const
 {
+    const bool clair = Theme::estClair();
     sf::RectangleShape voile(taille);
-    voile.setFillColor(sf::Color(2, 4, 12, 200));
+    voile.setFillColor(Theme::voile);
     cible.draw(voile);
 
-    const float largeur = std::min(640.f, taille.x - 80.f);
-    const sf::FloatRect fenetre({(taille.x - largeur) / 2.f, taille.y / 2.f - 210.f}, {largeur, 420.f});
+    const sf::FloatRect fenetre((taille - dimensions) / 2.f, dimensions);
 
     Dessin::lueurRect(cible, fenetre, 14.f, Theme::cyan, 0.7f, 24.f);
-    Dessin::rectDegrade(cible, fenetre, 14.f, sf::Color(18, 30, 64), sf::Color(8, 13, 32),
-                        Dessin::avecAlpha(Theme::cyan, 0.75f), 1.5f);
+    Dessin::rectDegrade(cible, fenetre, 14.f, Theme::popupHaut, Theme::popupBas,
+                        Dessin::avecAlpha(clair ? Theme::elementBordure : Theme::cyan, 0.75f), clair ? 1.f : 1.5f);
 
-    Dessin::texteGauche(cible, polices.titre, traduction.texte("accueil.guide"), 19,
-                        {fenetre.position.x + 32.f, fenetre.position.y + 38.f}, Theme::cyan);
+    Dessin::texteGauche(cible, polices.titre, traduction.texte(cleTitre), 19,
+                        {fenetre.position.x + 32.f, fenetre.position.y + 38.f}, clair ? Theme::texte : Theme::cyan);
     Dessin::ligne(cible, {fenetre.position.x + 32.f, fenetre.position.y + 64.f},
                   {fenetre.position.x + fenetre.size.x - 32.f, fenetre.position.y + 64.f}, 1.f, Theme::bordure);
 
-    const char* lignes[] = {"guide.1", "guide.2", "guide.3", "guide.4", "guide.5", "guide.6"};
+    Dessin::texteCentre(cible, polices.texte, traduction.texte("guide.fermer"), 12,
+                        {taille.x / 2.f, fenetre.position.y + fenetre.size.y - 22.f}, Theme::texteDesactive);
+    return fenetre;
+}
+
+void PageAccueil::dessinerCredits(sf::RenderTarget& cible) const
+{
+    const struct
+    {
+        const char* nom;
+        const char* code;
+    } membres[] = {
+        {"Meryem ZRIOUIL", "23002945"},
+        {"Zainab Elkamit", "22005453"},
+        {"Zouhayre Zarouk", "22003046"},
+        {"Mohammed Tchichi", "22002273"},
+    };
+
+    const sf::FloatRect fenetre = dessinerFenetre(cible, "credits.titre", {520.f, 400.f});
+    const float x = fenetre.position.x + 32.f;
+    const float droite = fenetre.position.x + fenetre.size.x - 32.f;
+    float y = fenetre.position.y + 94.f;
+
+    Dessin::texteGauche(cible, polices.texte, traduction.texte("credits.projet"), 16, {x, y}, Theme::texte);
+    Dessin::texteGauche(cible, polices.texte, "Master Excellence AI 2026/2027", 13, {x, y + 26.f}, Theme::texteSecondaire);
+    y += 74.f;
+
+    for (int i = 0; i < 4; i++)
+    {
+        const sf::String code = traduction.formater("credits.code", {membres[i].code});
+
+        Dessin::texteGauche(cible, polices.texte, std::to_string(i + 1), 14, {x, y}, Theme::texteDesactive);
+        Dessin::texteGauche(cible, polices.texte, membres[i].nom, 15, {x + 30.f, y}, Theme::texte);
+        Dessin::texteGauche(cible, polices.texte, code, 13,
+                            {droite - Dessin::largeurTexte(polices.texte, code, 13), y}, Theme::texteSecondaire);
+
+        if (i < 3)
+            Dessin::ligne(cible, {x, y + 23.f}, {droite, y + 23.f}, 1.f, Theme::separateur);
+
+        y += 46.f;
+    }
+}
+
+void PageAccueil::dessinerGuide(sf::RenderTarget& cible) const
+{
+    const float largeur = std::min(680.f, taille.x - 80.f);
+    const sf::FloatRect fenetre = dessinerFenetre(cible, "accueil.guide", {largeur, 530.f});
+
+    const char* lignes[] = {"guide.1", "guide.7", "guide.2", "guide.3", "guide.4", "guide.5", "guide.6"};
     float y = fenetre.position.y + 94.f;
 
     for (const char* cle : lignes)
@@ -472,15 +573,76 @@ void PageAccueil::dessinerGuide(sf::RenderTarget& cible) const
         t.setPosition({fenetre.position.x + 58.f, y - 9.f});
         cible.draw(t);
 
-        y += 14.f + t.getLocalBounds().size.y + 22.f;
+        y += 14.f + t.getLocalBounds().size.y + 16.f;
+    }
+}
+
+void PageAccueil::dessinerClair(sf::RenderTarget& cible) const
+{
+    const float gauche = cartes.front().rect.position.x;
+    const float droite = gauche + cartes.front().rect.size.x;
+
+    Dessin::degradeVertical(cible, {{0.f, 0.f}, taille}, Theme::fond, Theme::fond);
+
+    sf::Text titre(polices.titre, "DataVizUIT", 46);
+    titre.setFillColor(Theme::texte);
+    titre.setPosition({gauche - 3.f, 62.f});
+    cible.draw(titre);
+
+    Dessin::texteGauche(cible, polices.texte, traduction.texte("accueil.sousTitre"), 17, {gauche, 144.f}, Theme::texte);
+    Dessin::texteGauche(cible, polices.texte, traduction.texte("accueil.accroche"), 14, {gauche, 172.f}, Theme::texteSecondaire);
+
+    for (std::size_t i = 0; i < cartes.size(); i++)
+    {
+        const Carte& carte = cartes[i];
+        const sf::FloatRect& r = carte.rect;
+        const float y = r.position.y + r.size.y / 2.f;
+
+        if (carte.survol > 0.01f)
+            Dessin::degradeVertical(cible, r, Dessin::avecAlpha(Theme::boutonSurvol, carte.survol),
+                                    Dessin::avecAlpha(Theme::boutonSurvol, carte.survol));
+
+        Dessin::ligne(cible, {gauche, r.position.y}, {droite, r.position.y}, 1.f, Theme::bordure);
+
+        const float decalage = 8.f * carte.survol;
+        Dessin::texteGauche(cible, polices.texte, std::to_string(i + 1), 14, {gauche + 4.f + decalage, y}, Theme::texteDesactive);
+        Dessin::texteGauche(cible, polices.titre, traduction.texte(carte.cleNom), 20, {gauche + 36.f + decalage, y}, Theme::texte);
+
+        const float xTexte = gauche + r.size.x * 0.24f;
+        const float largeurTexte = droite - xTexte - 48.f;
+        const sf::String description = traduction.texte(carte.cleDescription);
+        const sf::String algorithmes = traduction.texte(carte.cleAlgorithmes);
+        const unsigned int tailleAlgos = Dessin::largeurTexte(polices.texte, algorithmes, 13) > largeurTexte ? 12 : 13;
+
+        Dessin::texteGauche(cible, polices.texte, description, 14, {xTexte, y - 11.f}, Theme::texte);
+        Dessin::texteGauche(cible, polices.texte, algorithmes, tailleAlgos, {xTexte, y + 11.f}, Theme::texteSecondaire);
+
+        Dessin::fleche(cible, {droite - 34.f + decalage, y}, {droite - 14.f + decalage, y}, 1.5f,
+                       Dessin::melanger(Theme::texteDesactive, Theme::texte, carte.survol), 7.f);
     }
 
-    Dessin::texteCentre(cible, polices.texte, traduction.texte("guide.fermer"), 12,
-                        {taille.x / 2.f, fenetre.position.y + fenetre.size.y - 22.f}, Theme::texteDesactive);
+    const float bas = cartes.back().rect.position.y + cartes.back().rect.size.y;
+    Dessin::ligne(cible, {gauche, bas}, {droite, bas}, 1.f, Theme::bordure);
 }
 
 void PageAccueil::dessiner(sf::RenderTarget& cible) const
 {
+    if (Theme::estClair())
+    {
+        dessinerClair(cible);
+        boutonGuide->dessiner(cible);
+        boutonCredits->dessiner(cible);
+        boutonTheme->dessiner(cible);
+        boutonLangue->dessiner(cible);
+        boutonQuitter->dessiner(cible);
+
+        if (fenetreOuverte == Fenetre::Guide)
+            dessinerGuide(cible);
+        else if (fenetreOuverte == Fenetre::Credits)
+            dessinerCredits(cible);
+        return;
+    }
+
     dessinerFond(cible);
     dessinerLogo(cible);
 
@@ -495,12 +657,13 @@ void PageAccueil::dessiner(sf::RenderTarget& cible) const
         dessinerCarte(cible, cartes[i], static_cast<int>(i));
 
     boutonGuide->dessiner(cible);
+    boutonCredits->dessiner(cible);
+    boutonTheme->dessiner(cible);
     boutonLangue->dessiner(cible);
     boutonQuitter->dessiner(cible);
 
-    Dessin::texteCentre(cible, polices.texte, traduction.texte("accueil.credits"), 11,
-                        {taille.x / 2.f, taille.y - 38.f}, Theme::texteDesactive);
-
-    if (guideOuvert)
+    if (fenetreOuverte == Fenetre::Guide)
         dessinerGuide(cible);
+    else if (fenetreOuverte == Fenetre::Credits)
+        dessinerCredits(cible);
 }

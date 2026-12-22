@@ -2,12 +2,12 @@
 
 DataVizUIT is an educational C++17 / SFML 3 application that shows how data structures and algorithms work, step by step. You manipulate a structure with the mouse or a control panel, and every operation is animated and explained in a sentence.
 
-Interface languages: **French / English** (switch at any time).
+Interface languages: **French / English**. Themes: **dark (neon) / light (minimalist)**. Both can be switched at any time with the buttons on the home page and in the top bar.
 
 ## Features
 
 ### Home page
-Neon landing page with one card per data structure, a short guide, the language switch and a quit button. Keyboard: `1`–`6` open a structure, `Enter` opens the array.
+One entry per data structure (cards in the dark theme, a plain index in the light one), a short guide, the credits, the theme and language switches and a quit button. Keyboard: `1`–`6` open a structure, `Enter` opens the array.
 
 ### Data structures
 
@@ -34,13 +34,23 @@ Each structure has a **Random** and a **Clear** tool.
 
 ### Mouse interaction
 - **Right-click** an element, an edge or the background: a menu offers the actions (insert before / after, delete, search, run an algorithm...). Insertions open a small pop-up asking for the value.
+- **Drag** an element (`Esc` cancels). What a drop does respects the rule of each structure, see the table below.
 - **Left-click** selects an element; `Delete` removes it.
 - **Graph:** drag vertices, double-click the background to add a vertex, right-click a vertex → *Create an edge* then click the destination, right-click an edge to change its weight or delete it.
+
+| Structure | Dragging an element |
+|---|---|
+| Array | Moves it to another index. A thread links the elements and stretches while the others make room. |
+| Linked list | Moves the node to another position. Its arrows stretch, then the pointers are relinked. |
+| Stack | Pull the top out to pop it. Other elements resist and spring back. |
+| Queue | Pull the front out to dequeue it. Other elements resist and spring back. |
+| Binary search tree | The links stretch and the subtree follows, then the node springs back: its value fixes its place. |
+| Graph | Moves the vertex freely, its edges follow. |
 
 ### Animation controls
 Playback bar under the drawing area: previous step, play / pause (or replay), next step, skip to the end, speed slider, progress bar. Shortcuts: `Space` play / pause, `←` `→` step.
 
-Colour code: **cyan** active / inserted, **amber** compared, **green** found / done, **red** removed. Small badges show pointers (`i`, `j`, `pivot`, `slow`...), visit order and distances.
+Colour code (**blue** replaces cyan in the light theme): **cyan** active / inserted, **amber** compared, **green** found / done, **red** removed. Small badges show pointers (`i`, `j`, `pivot`, `slow`...), visit order and distances.
 
 ## How to run
 
@@ -124,7 +134,7 @@ ctest --test-dir build --output-on-failure
 
 ```text
 Code_Source/DataVizUIT/
-├── assets/fonts/              DejaVu Sans (text), Orbitron (titles)
+├── assets/fonts/              DejaVu Sans and Orbitron (dark), IBM Plex Sans (light)
 ├── include/dataviz/ and src/
 │   ├── application/           Application, Controleur
 │   ├── structures/            Array, LinkedList, Stack, Queue, BinarySearchTree,
@@ -153,4 +163,11 @@ How it fits together (follows the design document):
 
 ## Credits
 
-Group 5 – Master Excellence AI 2026 / 2027. Fonts: [DejaVu Sans](https://dejavu-fonts.github.io/) and [Orbitron](https://fonts.google.com/specimen/Orbitron) (SIL Open Font License, see `assets/fonts`).
+Groupe 5 - Master Excellence AI 2026/2027
+
+1. Meryem ZRIOUIL (Code Apogée : 23002945)
+2. Zainab Elkamit (Code Apogée : 22005453)
+3. Zouhayre Zarouk (Code Apogée : 22003046)
+4. Mohammed Tchichi (Code Apogée : 22002273)
+
+Fonts: [DejaVu Sans](https://dejavu-fonts.github.io/), [Orbitron](https://fonts.google.com/specimen/Orbitron) and [IBM Plex Sans](https://github.com/IBM/plex). Licences are in `assets/fonts`.

@@ -60,6 +60,13 @@ private:
 
     // Mouse state
     std::optional<int> selection;
+    struct DebutGlisse
+    {
+        int cle;
+        sf::Vector2f point;
+    };
+
+    std::optional<DebutGlisse> debutGlisse;     // pressed, may become a drag
     std::optional<int> sommetDeplace;
     sf::Vector2f decalageDeplacement;
     std::optional<int> sourceNouvelleArete;
@@ -86,6 +93,9 @@ private:
 
     void gererSourisCanvas(const sf::Event& evenement);
     void gererClavier(const sf::Event& evenement);
+    void suivreGlisse(sf::Vector2f point);
+    void deposerGlisse();
+    void annulerGlisse();
     void selectionner(std::optional<int> cle);
     void supprimerSelection();
 
@@ -112,6 +122,7 @@ public:
 
     void gererEvenement(const sf::Event& evenement);
     void redimensionner(sf::Vector2u taille);
+    void appliquerTheme();              // fonts changed: lay everything out again
     void mettreAJour(float dt);
     void dessiner(sf::RenderTarget& cible);
     void dessinerPopups(sf::RenderTarget& cible) const;
@@ -123,6 +134,7 @@ public:
     const std::string& getCleAlgorithme() const;
     const StructureDonnees& getStructureActive() const;
     Traduction& getTraduction();
+    sf::Vector2f positionElement(int cle) const;    // on screen: box corner or circle centre
 
     // Playback
     void basculerLecture();
@@ -142,7 +154,10 @@ public:
     bool arrayRechercher(int valeur);
     bool arrayLire(int indice);
 
+    bool arrayDeplacer(int origine, int destination);
+
     // Linked list
+    bool listeDeplacer(int origine, int destination);
     bool listeInsererTete(int valeur);
     bool listeInsererQueue(int valeur);
     bool listeInsererPosition(int position, int valeur);

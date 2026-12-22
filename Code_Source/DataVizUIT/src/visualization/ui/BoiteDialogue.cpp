@@ -190,7 +190,7 @@ void BoiteDialogue::dessiner(sf::RenderTarget& cible) const
     const float apparition = std::min(1.f, age / 0.15f);
 
     sf::RectangleShape voile(tailleFenetre);
-    voile.setFillColor(sf::Color(2, 4, 12, static_cast<std::uint8_t>(170 * apparition)));
+    voile.setFillColor(Dessin::avecAlpha(Theme::voile, apparition));
     cible.draw(voile);
 
     const float echelle = 0.94f + 0.06f * apparition;
@@ -198,9 +198,10 @@ void BoiteDialogue::dessiner(sf::RenderTarget& cible) const
     const sf::FloatRect fond(centre - rect.size * echelle / 2.f, rect.size * echelle);
 
     Dessin::lueurRect(cible, fond, 14.f, Theme::cyan, 0.7f * apparition, 22.f);
-    Dessin::rectDegrade(cible, fond, 14.f, Dessin::avecAlpha(sf::Color(18, 30, 64), apparition),
-                        Dessin::avecAlpha(sf::Color(8, 13, 32), apparition),
-                        Dessin::avecAlpha(Theme::cyan, 0.75f * apparition), 1.5f);
+    Dessin::rectDegrade(cible, fond, 14.f, Dessin::avecAlpha(Theme::popupHaut, apparition),
+                        Dessin::avecAlpha(Theme::popupBas, apparition),
+                        Dessin::avecAlpha(Theme::estClair() ? Theme::elementBordure : Theme::cyan, 0.75f * apparition),
+                        Theme::estClair() ? 1.f : 1.5f);
 
     // Neon header strip
     Dessin::rectArrondi(cible, {{fond.position.x + 28.f, fond.position.y + 24.f}, {4.f, 28.f}}, 2.f, Theme::cyan);

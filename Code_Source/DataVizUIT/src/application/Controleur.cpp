@@ -86,6 +86,7 @@ void Controleur::information(const std::string& cle, std::vector<std::string> ar
 
 void Controleur::preparerOperation()
 {
+    annulerGlisse();
     moteur.arreter();
     selection.reset();
     visualiseur.setSelection(std::nullopt);
@@ -156,6 +157,12 @@ void Controleur::redimensionner(sf::Vector2u taille)
     visualiseur.setZone(interface.getZoneCanvas());
 }
 
+void Controleur::appliquerTheme()
+{
+    interface.demanderReconstruction();
+    redimensionner(sf::Vector2u(interface.getTaille()));
+}
+
 void Controleur::mettreAJour(float dt)
 {
     temps += dt;
@@ -209,6 +216,7 @@ void Controleur::selectionnerStructure(TypeStructure type)
     }
 
     typeActif = type;
+    debutGlisse.reset();
     sommetDeplace.reset();
     sourceNouvelleArete.reset();
     selection.reset();
@@ -246,6 +254,11 @@ const StructureDonnees& Controleur::getStructureActive() const
 Traduction& Controleur::getTraduction()
 {
     return traduction;
+}
+
+sf::Vector2f Controleur::positionElement(int cle) const
+{
+    return visualiseur.positionEcranSommet(cle);
 }
 
 void Controleur::champManquant(const std::string& cleChamp)
@@ -1074,13 +1087,185 @@ void Controleur::supprimerSelection()
     }
 }
 
+bool Controleur::arrayDeplacer(int origine, int destination)
+{
+    preparerOperation();
+    auto& tableau = structure<Array>();
+
+    if (!tableau.deplacer(origine, destination))
+        return false;
+
+    visualiseur.permuter(origine, destination);
+
+    Surbrillance surbrillance;
+    surbrillance.elements[destination] = EtatVisuel::Actif;
+    afficherDirect(surbrillance, "msg.deplace", {s(tableau.obtenir(destination)), s(origine), s(destination)},
+                   TypeMessage::Succes);
+    return true;
+}
+
+bool Controleur::listeDeplacer(int origine, int destination)
+{
+    preparerOperation();
+    auto& liste = structure<LinkedList>();
+
+    if (!liste.deplacer(origine, destination))
+        return false;
+
+    visualiseur.permuter(origine, destination);
+
+    Surbrillance surbrillance;
+    surbrillance.elements[destination] = EtatVisuel::Actif;
+    afficherDirect(surbrillance, "msg.deplaceListe", {s(liste.obtenir(destination)), s(origine), s(destination)},
+                   TypeMessage::Succes);
+    return true;
+}
+
+// ==========================================
+// DRAG AND DROP
+// ==========================================
+
+void Controleur::suivreGlisse(sf::Vector2f point)
+{
+    if (!visualiseur.getGlisse())
+    {
+        // A small movement is still a click.
+        if (std::hypot(point.x - debutGlisse->point.x, point.y - debutGlisse->point.y) < 6.f)
+            return;
+
+        visualiseur.definirSurbrillance({});
+        visualiseur.setSurvol(std::nullopt);
+        visualiseur.commencerGlisse(debutGlisse->cle, debutGlisse->point);
+    }
+
+    visualiseur.deplacerGlisse(point);
+
+    const auto& glisse = visualiseur.getGlisse();
+    if (!glisse)
+        return;
+
+    const int cle = glisse->cle;
+    const std::vector<int>& valeurs = visualiseur.getAffiche().valeurs;
+
+    switch (typeActif)
+    {
+        case TypeStructure::Array:
+        case TypeStructure::LinkedList:
+            information("msg.glisse", {s(valeurs[cle]), s(cle), s(glisse->destination)});
+            break;
+
+        case TypeStructure::Stack:
+            if (cle != static_cast<int>(valeurs.size()) - 1)
+                information("err.pileSommetSeulement");
+            else
+                information(glisse->sorti ? "msg.glisseDepiler" : "msg.glissePile", {s(valeurs[cle])});
+            break;
+
+        case TypeStructure::Queue:
+            if (cle != 0)
+                information("err.fileDebutSeulement");
+            else
+                information(glisse->sorti ? "msg.glisseDefiler" : "msg.glisseFile", {s(valeurs[cle])});
+            break;
+
+        case TypeStructure::BinarySearchTree:
+            information("msg.glisseArbre", {s(cle)});
+            break;
+
+        case TypeStructure::Graph:
+            break;
+    }
+}
+
+void Controleur::deposerGlisse()
+{
+    const Visualiseur::Glisse glisse = *visualiseur.getGlisse();
+    annulerGlisse();
+
+    switch (typeActif)
+    {
+        case TypeStructure::Array:
+            if (glisse.destination != glisse.cle)
+                arrayDeplacer(glisse.cle, glisse.destination);
+            else
+                information("msg.glisseAnnulee");
+            break;
+
+        case TypeStructure::LinkedList:
+            if (glisse.destination != glisse.cle)
+                listeDeplacer(glisse.cle, glisse.destination);
+            else
+                information("msg.glisseAnnulee");
+            break;
+
+        // The element was already taken out by hand, so it just disappears.
+        case TypeStructure::Stack:
+            if (glisse.sorti)
+            {
+                preparerOperation();
+                const int valeur = structure<Stack>().peek();
+                structure<Stack>().pop();
+                visualiseur.retirer(glisse.cle);
+                afficherDirect({}, "msg.depile", {s(valeur)}, TypeMessage::Succes);
+            }
+            break;
+
+        case TypeStructure::Queue:
+            if (glisse.sorti)
+            {
+                preparerOperation();
+                const int valeur = structure<Queue>().front();
+                structure<Queue>().dequeue();
+                visualiseur.retirer(glisse.cle);
+                afficherDirect({}, "msg.defile", {s(valeur)}, TypeMessage::Succes);
+            }
+            break;
+
+        case TypeStructure::BinarySearchTree:
+        {
+            const std::vector<int> tries = structure<BinarySearchTree>().parcoursInfixe();
+            const auto it = std::find(tries.begin(), tries.end(), glisse.cle);
+
+            if (it == tries.end())
+                break;
+
+            information("msg.arbreFixe", {s(glisse.cle), it == tries.begin() ? "−∞" : s(*(it - 1)),
+                                          it + 1 == tries.end() ? "+∞" : s(*(it + 1))});
+            break;
+        }
+
+        case TypeStructure::Graph:
+            break;
+    }
+}
+
+void Controleur::annulerGlisse()
+{
+    debutGlisse.reset();
+    visualiseur.terminerGlisse();
+}
+
 void Controleur::gererSourisCanvas(const sf::Event& evenement)
 {
     const sf::FloatRect zone = visualiseur.getZone();
 
+    if (evenement.is<sf::Event::FocusLost>())
+    {
+        annulerGlisse();
+        sommetDeplace.reset();
+        visualiseur.setSommetEnDeplacement(std::nullopt);
+        return;
+    }
+
     if (const auto* mouvement = evenement.getIf<sf::Event::MouseMoved>())
     {
         const sf::Vector2f point(mouvement->position);
+
+        if (debutGlisse)
+        {
+            suivreGlisse(point);
+            return;
+        }
 
         if (sommetDeplace && typeActif == TypeStructure::Graph)
         {
@@ -1103,6 +1288,14 @@ void Controleur::gererSourisCanvas(const sf::Event& evenement)
     if (const auto* clic = evenement.getIf<sf::Event::MouseButtonPressed>())
     {
         const sf::Vector2f point(clic->position);
+
+        // Any other button pressed during a drag cancels it.
+        if (visualiseur.getGlisse())
+        {
+            annulerGlisse();
+            information("msg.glisseAnnulee");
+            return;
+        }
 
         if (!zone.contains(point))
             return;
@@ -1153,6 +1346,10 @@ void Controleur::gererSourisCanvas(const sf::Event& evenement)
                 const sf::Vector2f centre = visualiseur.positionEcranSommet(*cle);
                 decalageDeplacement = visualiseur.versLocal(point) - visualiseur.versLocal(centre);
             }
+            else
+            {
+                debutGlisse = DebutGlisse{*cle, point};
+            }
 
             return;
         }
@@ -1174,6 +1371,10 @@ void Controleur::gererSourisCanvas(const sf::Event& evenement)
     {
         if (relache->button == sf::Mouse::Button::Left)
         {
+            if (visualiseur.getGlisse())
+                deposerGlisse();
+
+            debutGlisse.reset();
             sommetDeplace.reset();
             visualiseur.setSommetEnDeplacement(std::nullopt);
         }
@@ -1186,6 +1387,16 @@ void Controleur::gererClavier(const sf::Event& evenement)
 
     if (!touche || interface.champActif())
         return;
+
+    if (visualiseur.getGlisse())
+    {
+        if (touche->code == sf::Keyboard::Key::Escape)
+        {
+            annulerGlisse();
+            information("msg.glisseAnnulee");
+        }
+        return;
+    }
 
     switch (touche->code)
     {

@@ -2,6 +2,7 @@
 // a sensible sequence of steps. Build target: test_algorithmes.
 
 #include "dataviz/algorithms/GestionnaireAlgorithmes.h"
+#include "dataviz/animation/Scenarios.h"
 #include "dataviz/structures/Array.h"
 #include "dataviz/structures/BinarySearchTree.h"
 #include "dataviz/structures/Graph.h"
@@ -140,6 +141,69 @@ int main()
         LinkedList vide;
         r = gestionnaire.executer(IdAlgorithme::ListeMilieu, vide, 0);
         verifier(!r.ok && r.erreur.cle == "err.structureVide", "empty list is refused");
+    }
+
+    std::cout << "== Moving an element ==\n";
+    {
+        // Every (from, to) pair, against erase + insert on a plain vector.
+        const std::vector<int> base = {10, 20, 30, 40, 50};
+
+        for (int de = 0; de < 5; de++)
+        {
+            for (int vers = 0; vers < 5; vers++)
+            {
+                std::vector<int> attendu = base;
+                attendu.erase(attendu.begin() + de);
+                attendu.insert(attendu.begin() + vers, base[de]);
+
+                Array a = tableau(base);
+                verifier(a.deplacer(de, vers) && a.getElements() == attendu, "array move");
+
+                LinkedList liste;
+                for (int v : base)
+                    liste.insererFin(v);
+                verifier(liste.deplacer(de, vers), "list move runs");
+
+                std::vector<int> lu;
+                for (const NoeudListe* n = liste.getTete(); n; n = n->suivant)
+                    lu.push_back(n->valeur);
+                verifier(lu == attendu && liste.getTaille() == 5, "list move");
+            }
+        }
+
+        Array a = tableau(base);
+        verifier(!a.deplacer(0, 5) && !a.deplacer(-1, 0) && a.getElements() == base, "array move refuses bad indices");
+        LinkedList vide;
+        verifier(!vide.deplacer(0, 0), "list move refuses an empty list");
+    }
+
+    std::cout << "== Insert / delete animations ==\n";
+    {
+        const std::vector<int> avant = {1, 2, 3, 4};
+
+        for (int p = 0; p <= 4; p++)
+        {
+            std::vector<int> attendu = avant;
+            attendu.insert(attendu.begin() + p, 9);
+            const auto etapes = Scenarios::insererLineaire(TypeStructure::Array, avant, p, 9, false, true, "x", {});
+            verifier(etapes.back().etat.valeurs == attendu, "insert animation ends on the right array");
+
+            for (const auto& e : etapes)
+            {
+                std::vector<int> v = e.etat.valeurs;
+                v.erase(std::remove(v.begin(), v.end(), CASE_VIDE), v.end());
+                v.erase(std::remove(v.begin(), v.end(), 9), v.end());
+                verifier(v == avant, "insert animation never duplicates a value");
+            }
+        }
+
+        for (int p = 0; p < 4; p++)
+        {
+            std::vector<int> attendu = avant;
+            attendu.erase(attendu.begin() + p);
+            const auto etapes = Scenarios::supprimerLineaire(TypeStructure::Array, avant, p, false, true, "x", {});
+            verifier(etapes.back().etat.valeurs == attendu, "delete animation ends on the right array");
+        }
     }
 
     std::cout << "== Binary search tree ==\n";

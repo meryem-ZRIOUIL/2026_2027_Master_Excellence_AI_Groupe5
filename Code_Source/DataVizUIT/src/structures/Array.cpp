@@ -54,6 +54,19 @@ void Array::echanger(int i, int j)
     std::swap(elements[i], elements[j]);
 }
 
+// Deplacement d'un element vers un autre indice
+bool Array::deplacer(int origine, int destination)
+{
+    if (origine < 0 || origine >= taille || destination < 0 || destination >= taille)
+        return false;
+
+    const int valeur = elements[origine];
+    elements.erase(elements.begin() + origine);
+    elements.insert(elements.begin() + destination, valeur);
+
+    return true;
+}
+
 // Vider le tableau
 void Array::vider()
 {

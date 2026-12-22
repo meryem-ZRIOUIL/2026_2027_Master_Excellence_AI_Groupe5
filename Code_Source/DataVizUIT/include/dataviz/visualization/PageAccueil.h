@@ -34,7 +34,6 @@ private:
         std::string cleNom;
         std::string cleDescription;
         std::string cleAlgorithmes;
-        sf::Color accent;
         float survol = 0.f;    // 0..1, animated
         bool sousSouris = false;
     };
@@ -49,19 +48,34 @@ private:
     std::vector<Carte> cartes;
     std::unique_ptr<Bouton> boutonLangue;
     std::unique_ptr<Bouton> boutonGuide;
+    std::unique_ptr<Bouton> boutonTheme;
+    std::unique_ptr<Bouton> boutonCredits;
     std::unique_ptr<Bouton> boutonQuitter;
-    bool guideOuvert = false;
+
+    enum class Fenetre
+    {
+        Aucune,
+        Guide,
+        Credits
+    };
+    Fenetre fenetreOuverte = Fenetre::Aucune;
 
     std::function<void(TypeStructure)> surChoix;
     std::function<void()> surQuitter;
 
     void disposer();
+    void disposerBoutons(float margeX);
     void dessinerFond(sf::RenderTarget& cible) const;
     void dessinerLogo(sf::RenderTarget& cible) const;
     void dessinerCarte(sf::RenderTarget& cible, const Carte& carte, int numero) const;
     void dessinerIcone(sf::RenderTarget& cible, TypeStructure type, sf::Vector2f centre, float taille,
                        sf::Color accent, float animation) const;
+    sf::FloatRect dessinerFenetre(sf::RenderTarget& cible, const std::string& cleTitre, sf::Vector2f dimensions) const;
     void dessinerGuide(sf::RenderTarget& cible) const;
+    void dessinerCredits(sf::RenderTarget& cible) const;
+
+    // Light theme: a plain typographic index instead of cards.
+    void dessinerClair(sf::RenderTarget& cible) const;
 
 public:
     PageAccueil(const Polices& polices, Traduction& traduction);

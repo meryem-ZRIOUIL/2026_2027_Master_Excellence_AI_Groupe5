@@ -1,5 +1,6 @@
-﻿#include "dataviz/application/Application.h"
+#include "dataviz/application/Application.h"
 
+#include "dataviz/visualization/Dessin.h"
 #include "dataviz/visualization/Theme.h"
 
 #include <SFML/Graphics/Image.hpp>
@@ -17,7 +18,7 @@ namespace
 {
     constexpr unsigned int LARGEUR_INITIALE = 1280;
     constexpr unsigned int HAUTEUR_INITIALE = 780;
-    constexpr unsigned int LARGEUR_MIN = 1100;
+    constexpr unsigned int LARGEUR_MIN = 1200;
     constexpr unsigned int HAUTEUR_MIN = 720;
 
     bool ouvrirPolice(sf::Font& police, const std::vector<std::string>& chemins)
@@ -53,17 +54,36 @@ bool Application::chargerPolices()
 #endif
     };
 
-    if (!ouvrirPolice(polices.texte, texte))
+    if (!ouvrirPolice(policesSombre.texte, texte))
         return false;
 
-    // The title font is decorative: fall back to the body font if it is missing.
-    if (!ouvrirPolice(polices.titre, titre))
-        polices.titre = polices.texte;
+    // The other fonts are decorative: fall back to the body font if one is missing.
+    if (!ouvrirPolice(policesSombre.titre, titre))
+        policesSombre.titre = policesSombre.texte;
+
+    auto plex = [](const std::string& fichier)
+    {
+        return std::vector<std::string>{
+            "assets/fonts/" + fichier,
+            "../assets/fonts/" + fichier,
+#ifdef DATAVIZ_ASSETS_DIR
+            std::string(DATAVIZ_ASSETS_DIR) + "/fonts/" + fichier,
+#endif
+        };
+    };
+
+    if (!ouvrirPolice(policesClair.texte, plex("IBMPlexSans-Regular.ttf")))
+        policesClair.texte = policesSombre.texte;
+
+    if (!ouvrirPolice(policesClair.titre, plex("IBMPlexSans-SemiBold.ttf")))
+        policesClair.titre = policesClair.texte;
+
+    polices = policesSombre;
 
     return true;
 }
 
-bool Application::creerFenetre()
+bool Application::creerFenetre(bool redimensionnable)
 {
     if (!chargerPolices())
     {
@@ -75,7 +95,7 @@ bool Application::creerFenetre()
     parametres.antiAliasingLevel = 8;
 
     fenetre.create(sf::VideoMode({LARGEUR_INITIALE, HAUTEUR_INITIALE}), "DataVizUIT",
-                   sf::Style::Default, sf::State::Windowed, parametres);
+                   redimensionnable ? sf::Style::Default : sf::Style::Titlebar, sf::State::Windowed, parametres);
     fenetre.setFramerateLimit(60);
     fenetre.setMinimumSize(sf::Vector2u(LARGEUR_MIN, HAUTEUR_MIN));
 
@@ -92,6 +112,20 @@ void Application::construire()
     accueil->setSurChoix([this](TypeStructure type) { demanderEcran(Ecran::Atelier, type); });
     accueil->setSurQuitter([this]() { fermer(); });
     controleur->setSurAccueil([this]() { demanderEcran(Ecran::Accueil); });
+}
+
+// The theme buttons only change the colours. Fonts and layout follow here,
+// between two frames, so no widget is modified while it handles a click.
+void Application::appliquerTheme()
+{
+    if (themeApplique == Theme::mode())
+        return;
+
+    themeApplique = Theme::mode();
+    polices = Theme::estClair() ? policesClair : policesSombre;
+
+    controleur->appliquerTheme();
+    accueil->setTaille(sf::Vector2f(fenetre.getSize()));
 }
 
 void Application::demanderEcran(Ecran cible, TypeStructure structure)
@@ -134,6 +168,7 @@ void Application::traiterEvenement(const sf::Event& evenement)
 void Application::mettreAJour(float dt)
 {
     dt = std::min(dt, 0.1f);
+    appliquerTheme();
 
     if (ecranDemande)
     {
@@ -179,7 +214,7 @@ void Application::dessiner()
     if (fondu > 0.001f)
     {
         sf::RectangleShape voile(sf::Vector2f(fenetre.getSize()));
-        voile.setFillColor(sf::Color(3, 5, 14, static_cast<std::uint8_t>(255.f * fondu)));
+        voile.setFillColor(Dessin::avecAlpha(Theme::fond, fondu));
         fenetre.draw(voile);
     }
 
@@ -248,7 +283,7 @@ void Application::photographier(const std::string& chemin)
 
 int Application::capturer(const std::string& dossier)
 {
-    if (!creerFenetre())
+    if (!creerFenetre(false))
         return 1;
 
     fenetre.setFramerateLimit(0);
@@ -404,6 +439,109 @@ int Application::capturer(const std::string& dossier)
     controleur->redimensionner(fenetre.getSize());
     rendre(0.5f);
     photographier(dossier + "/23_anglais.png");
+    traduction.basculer();
+
+    // 8. Drag and drop on every structure, then the light theme
+    auto glisser = [&](int cle, sf::Vector2f prise, sf::Vector2f deplacement, const std::string& nom)
+    {
+        const sf::Vector2f debut = controleur->positionElement(cle) + prise;
+        const sf::Vector2i a(debut);
+        traiterEvenement(sf::Event::MouseMoved{a});
+        traiterEvenement(sf::Event::MouseButtonPressed{sf::Mouse::Button::Left, a});
+
+        for (int i = 1; i <= 20; i++)
+        {
+            const sf::Vector2f p = debut + deplacement * (static_cast<float>(i) / 20.f);
+            souris(p.x, p.y);
+            rendre(0.02f);
+        }
+
+        rendre(0.4f);
+        photographier(dossier + "/" + nom + "_glisse.png");
+        traiterEvenement(sf::Event::MouseButtonReleased{sf::Mouse::Button::Left, sf::Vector2i(debut + deplacement)});
+        rendre(0.08f);
+        photographier(dossier + "/" + nom + "_lache.png");
+        rendre(1.2f);
+        photographier(dossier + "/" + nom + "_fin.png");
+    };
+
+    for (const std::string prefixe : {"sombre_", "clair_"})
+    {
+        if (prefixe == "clair_")
+        {
+            demanderEcran(Ecran::Accueil);
+            rendre(1.2f);
+            clic(848.f, static_cast<float>(fenetre.getSize().y) - 38.f, sf::Mouse::Button::Left);   // theme button
+            rendre(0.2f);
+            souris(500.f, 380.f);
+            rendre(0.5f);
+            photographier(dossier + "/clair_accueil.png");
+        }
+        else
+        {
+            demanderEcran(Ecran::Accueil);
+            rendre(1.6f);
+            photographier(dossier + "/sombre_accueil.png");
+        }
+
+        clic(300.f, static_cast<float>(fenetre.getSize().y) - 38.f, sf::Mouse::Button::Left);
+        rendre(0.3f);
+        photographier(dossier + "/" + prefixe + "credits.png");
+        clic(5.f, 5.f, sf::Mouse::Button::Left);
+        clic(180.f, static_cast<float>(fenetre.getSize().y) - 38.f, sf::Mouse::Button::Left);
+        rendre(0.3f);
+        photographier(dossier + "/" + prefixe + "guide.png");
+        clic(5.f, 5.f, sf::Mouse::Button::Left);
+
+        ouvrirStructure(TypeStructure::Array);
+        controleur->remplirAleatoirement();
+        rendre(1.f);
+        glisser(1, {33.f, 33.f}, {330.f, -110.f}, prefixe + "tableau");
+        controleur->lancerAlgorithme(IdAlgorithme::TriRapide, std::nullopt);
+        rendre(3.3f);
+        photographier(dossier + "/" + prefixe + "tri.png");
+        clic(700.f, 480.f, sf::Mouse::Button::Left);
+        clic(700.f, 480.f, sf::Mouse::Button::Right);
+        rendre(0.3f);
+        photographier(dossier + "/" + prefixe + "menu.png");
+        touche(sf::Keyboard::Key::Escape);
+
+        ouvrirStructure(TypeStructure::LinkedList);
+        controleur->remplirAleatoirement();
+        rendre(1.f);
+        glisser(1, {20.f, 20.f}, {390.f, 120.f}, prefixe + "liste");
+
+        ouvrirStructure(TypeStructure::Stack);
+        controleur->remplirAleatoirement();
+        rendre(1.f);
+        glisser(2, {60.f, 20.f}, {260.f, 0.f}, prefixe + "pile_refus");
+        glisser(5, {60.f, 20.f}, {90.f, -50.f}, prefixe + "pile_dedans");
+        glisser(5, {60.f, 20.f}, {220.f, -60.f}, prefixe + "pile");
+
+        ouvrirStructure(TypeStructure::Queue);
+        controleur->remplirAleatoirement();
+        rendre(1.f);
+        glisser(0, {30.f, 30.f}, {-60.f, -130.f}, prefixe + "file");
+
+        ouvrirStructure(TypeStructure::BinarySearchTree);
+        controleur->vider();
+        for (int v : {50, 30, 70, 20, 40, 60, 80})
+        {
+            controleur->arbreInserer(v);
+            controleur->terminerAnimation();
+        }
+        rendre(1.f);
+        glisser(30, {0.f, 0.f}, {60.f, 170.f}, prefixe + "arbre");
+
+        ouvrirStructure(TypeStructure::Graph);
+        controleur->remplirAleatoirement();
+        rendre(1.f);
+        glisser(3, {0.f, 0.f}, {120.f, -40.f}, prefixe + "graphe");
+        controleur->lancerAlgorithme(IdAlgorithme::GrapheDijkstra, 1);
+        rendre(4.f);
+        photographier(dossier + "/" + prefixe + "dijkstra.png");
+        controleur->terminerAnimation();
+    }
 
     return 0;
 }

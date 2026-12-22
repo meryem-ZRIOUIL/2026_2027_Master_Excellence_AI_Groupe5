@@ -47,6 +47,7 @@ private:
 
     std::vector<std::pair<TypeStructure, std::unique_ptr<Bouton>>> onglets;
     std::unique_ptr<Bouton> boutonLangue;
+    std::unique_ptr<Bouton> boutonTheme;
     std::unique_ptr<BoutonIcone> boutonAccueil;
 
     // Panel (rebuilt when the structure or the language changes)

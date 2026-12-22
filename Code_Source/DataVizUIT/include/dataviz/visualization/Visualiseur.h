@@ -54,12 +54,35 @@ public:
 
     const Instantane& getAffiche() const;
 
+    // Dragging an element of any structure except the graph. What a drop means
+    // is decided by the controller; here the element only follows the mouse,
+    // its links stretch and the others make room.
+    struct Glisse
+    {
+        int cle;                    // element being dragged
+        int destination;            // slot it would take (Array and LinkedList)
+        bool sorti = false;         // pulled far enough out (Stack top, Queue front)
+        sf::Vector2f prise;         // mouse position relative to the element
+        sf::Vector2f souris;
+    };
+
+    void commencerGlisse(int cle, sf::Vector2f souris);
+    void deplacerGlisse(sf::Vector2f souris);
+    void terminerGlisse();          // the element springs to its slot
+    const std::optional<Glisse>& getGlisse() const;
+
+    // Keep the picture in step with a change made by a drop.
+    void permuter(int origine, int destination);
+    void retirer(int cle);
+
 private:
     struct ElementAnime
     {
         sf::Vector2f position;
+        sf::Vector2f vitesse;
         float apparition = 0.f;
         bool vu = false;
+        bool ressort = false;       // just released: comes back like a spring
 
         // What it looked like last frame, kept for the fade-out.
         bool cercle = false;
@@ -109,6 +132,10 @@ private:
     std::optional<int> apercuSource;
     sf::Vector2f apercuSouris;
 
+    std::optional<Glisse> glisse;
+    std::vector<sf::FloatRect> emplacements;    // slots of the last drawn frame
+    float tension = 0.f;                        // visibility of the elastic thread, 0..1
+
     float temps = 0.f;
     float dt = 0.f;
 
@@ -117,6 +144,17 @@ private:
 
     ElementAnime& animer(int cle, sf::Vector2f cible, bool lisser = true);
     void nettoyerAnimes();
+    void ajouterFantome(const ElementAnime& element);
+    void changerAffiche(const Instantane& instantane);
+
+    bool estGlisse(int cle) const;
+    bool estElastique(int cle) const;           // dragged, or springing back
+    bool resisteAuGlisse() const;               // may not leave its place
+    int emplacementDe(int indice) const;
+    std::vector<int> ordreAffichage(int n) const;
+    void mettreAJourDestination(const std::vector<sf::FloatRect>& slots);
+    void lienElastique(sf::RenderTarget& cible, sf::Vector2f a, sf::Vector2f b, bool avecTete, float alpha) const;
+    void attache(sf::RenderTarget& cible, const sf::FloatRect& slot, sf::Vector2f centreElement) const;
 
     void dessinerFond(sf::RenderTarget& cible) const;
     void dessinerEntete(sf::RenderTarget& cible) const;

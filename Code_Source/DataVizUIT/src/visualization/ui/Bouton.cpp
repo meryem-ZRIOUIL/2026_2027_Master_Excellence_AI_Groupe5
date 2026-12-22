@@ -78,8 +78,8 @@ void Bouton::dessiner(sf::RenderTarget& cible) const
     {
         case StyleBouton::Primaire:
         {
-            const sf::Color haut = eclaire ? sf::Color(40, 200, 255) : sf::Color(0, 170, 220);
-            const sf::Color bas = eclaire ? sf::Color(120, 90, 255) : sf::Color(84, 62, 210);
+            const sf::Color haut = eclaire ? Theme::primaireSurvolHaut : Theme::primaireHaut;
+            const sf::Color bas = eclaire ? Theme::primaireSurvolBas : Theme::primaireBas;
 
             if (eclaire)
                 Dessin::lueurRect(cible, rect, 9.f, Theme::cyan, 0.9f, 12.f);
@@ -87,14 +87,22 @@ void Bouton::dessiner(sf::RenderTarget& cible) const
             Dessin::rectDegrade(cible, enfonce ? sf::FloatRect({rect.position.x + 1.f, rect.position.y + 1.f},
                                                                {rect.size.x - 2.f, rect.size.y - 2.f})
                                                : rect,
-                                9.f, haut, bas, Dessin::avecAlpha(Theme::cyan, 0.8f), 1.f);
+                                9.f, haut, bas, Theme::estClair() ? haut : Dessin::avecAlpha(Theme::cyan, 0.8f), 1.f);
             couleurTexte = sf::Color::White;
             break;
         }
 
         case StyleBouton::Onglet:
         {
-            if (selectionne)
+            if (Theme::estClair())
+            {
+                if (selectionne)
+                    Dessin::rectArrondi(cible, {{rect.position.x + 10.f, rect.position.y + rect.size.y - 2.f},
+                                                {rect.size.x - 20.f, 2.f}}, 0.f, Theme::texte);
+
+                couleurTexte = selectionne || eclaire ? Theme::texte : Theme::texteSecondaire;
+            }
+            else if (selectionne)
             {
                 Dessin::rectDegrade(cible, rect, 8.f, Dessin::avecAlpha(Theme::cyan, 0.16f),
                                     Dessin::avecAlpha(Theme::cyan, 0.04f));
@@ -119,7 +127,7 @@ void Bouton::dessiner(sf::RenderTarget& cible) const
         case StyleBouton::Discret:
         {
             Dessin::rectArrondi(cible, rect, 7.f,
-                                enfonce ? Theme::boutonPresse : (eclaire ? Theme::boutonSurvol : sf::Color(16, 26, 56)),
+                                enfonce ? Theme::boutonPresse : (eclaire ? Theme::boutonSurvol : Theme::bouton),
                                 eclaire ? Dessin::avecAlpha(Theme::cyan, 0.7f) : Dessin::avecAlpha(Theme::bordure, 0.9f),
                                 1.f);
             couleurTexte = eclaire ? Theme::cyan : Theme::texte;
@@ -129,7 +137,8 @@ void Bouton::dessiner(sf::RenderTarget& cible) const
         case StyleBouton::Danger:
         {
             Dessin::rectArrondi(cible, rect, 8.f,
-                                eclaire ? Dessin::avecAlpha(Theme::rouge, 0.22f) : Dessin::avecAlpha(Theme::rouge, 0.1f),
+                                eclaire ? Dessin::avecAlpha(Theme::rouge, 0.22f)
+                                        : Dessin::avecAlpha(Theme::rouge, Theme::estClair() ? 0.f : 0.1f),
                                 Dessin::avecAlpha(Theme::rouge, eclaire ? 0.9f : 0.5f), 1.f);
             couleurTexte = Theme::rouge;
             break;
@@ -142,8 +151,9 @@ void Bouton::dessiner(sf::RenderTarget& cible) const
 
             Dessin::rectDegrade(cible, rect, 8.f,
                                 enfonce ? Theme::boutonPresse : (eclaire ? Theme::boutonSurvol : Theme::bouton),
-                                Theme::boutonPresse,
-                                eclaire ? Dessin::avecAlpha(Theme::cyan, 0.8f) : Theme::bordure, 1.f);
+                                Theme::estClair() && !enfonce ? (eclaire ? Theme::boutonSurvol : Theme::bouton) : Theme::boutonPresse,
+                                eclaire ? Dessin::avecAlpha(Theme::estClair() ? Theme::texte : Theme::cyan, 0.8f)
+                                        : Theme::bordure, 1.f);
             break;
         }
     }

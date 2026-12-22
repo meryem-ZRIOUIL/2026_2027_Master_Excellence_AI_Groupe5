@@ -69,6 +69,7 @@ namespace Scenarios
             for (int k = n - 1; k >= position; k--)
             {
                 v[k + 1] = v[k];
+                v[k] = CASE_VIDE;
 
                 Surbrillance surbrillance;
                 surbrillance.elements[k + 1] = EtatVisuel::Actif;
@@ -77,16 +78,15 @@ namespace Scenarios
                                        "anim.decalage.pas", {s(v[k + 1]), s(k), s(k + 1)}, TypeMessage::Info, 0.7f));
             }
 
-            v[position] = CASE_VIDE;
-
             Surbrillance libre;
             libre.elements[position] = EtatVisuel::Compare;
             etapes.push_back(etape(TypeEtape::Visiter, instantane(v), libre, "anim.decalage.libre",
                                    {s(position)}, TypeMessage::Info, 0.7f));
         }
 
-        std::vector<int> apres = avant;
-        apres.insert(apres.begin() + position, valeur);
+        std::vector<int> apres(avant.begin(), avant.begin() + position);
+        apres.push_back(valeur);
+        apres.insert(apres.end(), avant.begin() + position, avant.end());
 
         Surbrillance finale;
         finale.elements[position] = EtatVisuel::Actif;

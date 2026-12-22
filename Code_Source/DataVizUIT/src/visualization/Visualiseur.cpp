@@ -1,4 +1,4 @@
-﻿#include "dataviz/visualization/Visualiseur.h"
+#include "dataviz/visualization/Visualiseur.h"
 
 #include "dataviz/visualization/Dessin.h"
 #include "dataviz/visualization/Theme.h"
@@ -153,13 +153,13 @@ sf::FloatRect Visualiseur::getZone() const
 
 void Visualiseur::afficher(const Instantane& instantane, const Surbrillance& nouvelleSurbrillance)
 {
-    affiche = instantane;
+    changerAffiche(instantane);
     surbrillance = nouvelleSurbrillance;
 }
 
 void Visualiseur::afficherVivant(const Instantane& instantane)
 {
-    affiche = instantane;
+    changerAffiche(instantane);
 }
 
 void Visualiseur::definirSurbrillance(const Surbrillance& nouvelleSurbrillance)
@@ -171,6 +171,9 @@ void Visualiseur::reinitialiser()
 {
     animes.clear();
     fantomes.clear();
+    glisse.reset();
+    emplacements.clear();
+    tension = 0.f;
     survol.reset();
     selection.reset();
     sommetEnDeplacement.reset();
@@ -181,6 +184,7 @@ void Visualiseur::mettreAJour(float deltaTemps)
 {
     dt = std::min(deltaTemps, 0.1f);
     temps += dt;
+    tension = std::clamp(tension + (glisse ? dt * 7.f : -dt * 2.5f), 0.f, 1.f);
 
     for (auto& fantome : fantomes)
         fantome.progression += dt * 4.f;
@@ -241,8 +245,37 @@ Visualiseur::ElementAnime& Visualiseur::animer(int cle, sf::Vector2f cible, bool
     ElementAnime& element = it->second;
     element.vu = true;
 
-    if (lisser)
-        element.position += (cible - element.position) * (1.f - std::exp(-dt * 15.f));
+    if (estGlisse(cle))
+    {
+        sf::Vector2f decalage = glisse->souris - glisse->prise - cible;
+
+        // Rubber band: the further it is pulled, the more it resists.
+        if (resisteAuGlisse())
+            decalage *= 70.f / (70.f + std::hypot(decalage.x, decalage.y));
+
+        element.position = cible + decalage;
+        element.vitesse = {};
+        element.ressort = true;
+    }
+    else if (element.ressort)
+    {
+        constexpr float raideur = 300.f;
+        constexpr float amortissement = 21.f;
+        const int pas = std::max(1, static_cast<int>(std::ceil(dt * 240.f)));
+        const float h = dt / static_cast<float>(pas);
+
+        for (int i = 0; i < pas; i++)
+        {
+            element.vitesse += ((cible - element.position) * raideur - element.vitesse * amortissement) * h;
+            element.position += element.vitesse * h;
+        }
+
+        const sf::Vector2f reste = cible - element.position;
+        if (std::hypot(reste.x, reste.y) < 0.5f && std::hypot(element.vitesse.x, element.vitesse.y) < 8.f)
+            element.ressort = false;
+    }
+    else if (lisser)
+        element.position += (cible - element.position) * (1.f - std::exp(-dt * 10.f));
     else
         element.position = cible;
 
@@ -256,13 +289,271 @@ void Visualiseur::nettoyerAnimes()
     {
         if (!it->second.vu)
         {
-            fantomes.push_back({it->second, 0.f});
+            ajouterFantome(it->second);
             it = animes.erase(it);
         }
         else
         {
             ++it;
         }
+    }
+}
+
+void Visualiseur::ajouterFantome(const ElementAnime& element)
+{
+    // Empty slots and elements that were never drawn have nothing to fade out.
+    if (!element.texte.empty() && element.taille.x > 0.f)
+        fantomes.push_back({element, 0.f});
+}
+
+// Elements of linear structures are keyed by index. When the values change,
+// find where each one went so its box travels there instead of being relabelled.
+void Visualiseur::changerAffiche(const Instantane& instantane)
+{
+    const bool lineaire = instantane.type != TypeStructure::BinarySearchTree && instantane.type != TypeStructure::Graph;
+
+    if (!lineaire || instantane.type != affiche.type || instantane.valeurs == affiche.valeurs)
+    {
+        affiche = instantane;
+        return;
+    }
+
+    const std::vector<int>& avant = affiche.valeurs;
+    const std::vector<int>& apres = instantane.valeurs;
+    std::vector<int> origine(apres.size(), -1);
+    std::vector<bool> pris(avant.size(), false);
+
+    for (std::size_t i = 0; i < apres.size() && i < avant.size(); i++)
+    {
+        if (apres[i] == avant[i])
+        {
+            origine[i] = static_cast<int>(i);
+            pris[i] = true;
+        }
+    }
+
+    for (std::size_t i = 0; i < apres.size(); i++)
+    {
+        for (std::size_t j = 0; origine[i] < 0 && j < avant.size(); j++)
+        {
+            if (!pris[j] && avant[j] == apres[i])
+            {
+                origine[i] = static_cast<int>(j);
+                pris[j] = true;
+            }
+        }
+    }
+
+    // A slot whose value was overwritten (merge sort) keeps its box.
+    for (std::size_t i = 0; i < apres.size() && i < avant.size(); i++)
+    {
+        if (origine[i] < 0 && !pris[i] && avant[i] != CASE_VIDE && apres[i] != CASE_VIDE &&
+            avant.size() == apres.size())
+        {
+            origine[i] = static_cast<int>(i);
+            pris[i] = true;
+        }
+    }
+
+    std::map<int, ElementAnime> nouveaux;
+
+    for (std::size_t i = 0; i < apres.size(); i++)
+    {
+        auto it = animes.find(origine[i]);
+        if (origine[i] >= 0 && it != animes.end())
+            nouveaux[static_cast<int>(i)] = it->second;
+    }
+
+    for (const auto& [cle, element] : animes)
+    {
+        if (cle >= 0 && cle < static_cast<int>(pris.size()) && !pris[cle])
+            ajouterFantome(element);
+    }
+
+    animes = std::move(nouveaux);
+    affiche = instantane;
+}
+
+// ==========================================
+// DRAGGING
+// ==========================================
+
+void Visualiseur::commencerGlisse(int cle, sf::Vector2f souris)
+{
+    auto it = animes.find(cle);
+
+    if (it == animes.end())
+        return;
+
+    glisse = Glisse{cle, cle, false, souris - it->second.position, souris};
+}
+
+void Visualiseur::deplacerGlisse(sf::Vector2f souris)
+{
+    if (!glisse)
+        return;
+
+    glisse->souris = {std::clamp(souris.x, zone.position.x, zone.position.x + zone.size.x),
+                      std::clamp(souris.y, zone.position.y, zone.position.y + zone.size.y)};
+    mettreAJourDestination(emplacements);
+}
+
+void Visualiseur::terminerGlisse()
+{
+    glisse.reset();
+}
+
+const std::optional<Visualiseur::Glisse>& Visualiseur::getGlisse() const
+{
+    return glisse;
+}
+
+void Visualiseur::permuter(int origine, int destination)
+{
+    const int n = static_cast<int>(affiche.valeurs.size());
+
+    if (origine < 0 || origine >= n || destination < 0 || destination >= n)
+        return;
+
+    std::map<int, ElementAnime> nouveaux;
+
+    for (const auto& [cle, element] : animes)
+    {
+        int nouvelle = destination;
+
+        if (cle != origine)
+        {
+            nouvelle = cle > origine ? cle - 1 : cle;
+            nouvelle += nouvelle >= destination ? 1 : 0;
+        }
+
+        nouveaux[nouvelle] = element;
+    }
+
+    animes = std::move(nouveaux);
+
+    const int valeur = affiche.valeurs[origine];
+    affiche.valeurs.erase(affiche.valeurs.begin() + origine);
+    affiche.valeurs.insert(affiche.valeurs.begin() + destination, valeur);
+}
+
+void Visualiseur::retirer(int cle)
+{
+    if (cle < 0 || cle >= static_cast<int>(affiche.valeurs.size()))
+        return;
+
+    std::map<int, ElementAnime> nouveaux;
+
+    for (const auto& [ancienne, element] : animes)
+    {
+        if (ancienne == cle)
+            ajouterFantome(element);
+        else
+            nouveaux[ancienne > cle ? ancienne - 1 : ancienne] = element;
+    }
+
+    animes = std::move(nouveaux);
+    affiche.valeurs.erase(affiche.valeurs.begin() + cle);
+}
+
+bool Visualiseur::estGlisse(int cle) const
+{
+    return glisse && glisse->cle == cle;
+}
+
+bool Visualiseur::estElastique(int cle) const
+{
+    auto it = animes.find(cle);
+    return estGlisse(cle) || (it != animes.end() && it->second.ressort);
+}
+
+bool Visualiseur::resisteAuGlisse() const
+{
+    if (!glisse)
+        return false;
+
+    return (affiche.type == TypeStructure::Stack && glisse->cle != static_cast<int>(affiche.valeurs.size()) - 1) ||
+           (affiche.type == TypeStructure::Queue && glisse->cle != 0);
+}
+
+int Visualiseur::emplacementDe(int indice) const
+{
+    if (!glisse)
+        return indice;
+
+    if (indice == glisse->cle)
+        return glisse->destination;
+
+    const int sansGlisse = indice > glisse->cle ? indice - 1 : indice;
+    return sansGlisse >= glisse->destination ? sansGlisse + 1 : sansGlisse;
+}
+
+std::vector<int> Visualiseur::ordreAffichage(int n) const
+{
+    std::vector<int> ordre(n);
+
+    for (int i = 0; i < n; i++)
+        ordre[emplacementDe(i)] = i;
+
+    return ordre;
+}
+
+void Visualiseur::mettreAJourDestination(const std::vector<sf::FloatRect>& slots)
+{
+    // Tree nodes are keyed by value and have no slot.
+    if (!glisse || affiche.type == TypeStructure::BinarySearchTree || affiche.type == TypeStructure::Graph ||
+        glisse->cle >= static_cast<int>(slots.size()))
+        return;
+
+    const sf::Vector2f centre = glisse->souris - glisse->prise + slots[glisse->cle].size / 2.f;
+
+    if (affiche.type == TypeStructure::Array || affiche.type == TypeStructure::LinkedList)
+    {
+        float meilleure = 1e9f;
+
+        for (std::size_t i = 0; i < slots.size(); i++)
+        {
+            const sf::Vector2f delta = centre - (slots[i].position + slots[i].size / 2.f);
+            const float distance = std::hypot(delta.x, delta.y);
+
+            if (distance < meilleure)
+            {
+                meilleure = distance;
+                glisse->destination = static_cast<int>(i);
+            }
+        }
+    }
+    else if (!resisteAuGlisse())
+    {
+        const sf::FloatRect& slot = slots[glisse->cle];
+        const sf::Vector2f delta = centre - (slot.position + slot.size / 2.f);
+        glisse->sorti = std::abs(delta.x) > slot.size.x * 0.75f + 20.f || std::abs(delta.y) > 95.f;
+    }
+}
+
+void Visualiseur::lienElastique(sf::RenderTarget& cible, sf::Vector2f a, sf::Vector2f b, bool avecTete,
+                                float alpha) const
+{
+    const float longueur = std::hypot(b.x - a.x, b.y - a.y);
+    const float tirage = std::max(10.f, longueur * 0.45f);
+    const float epaisseur = std::clamp(4.f - longueur / 110.f, 1.4f, 3.6f);     // thinner as it stretches
+
+    Dessin::courbe(cible, a, a + sf::Vector2f(tirage, 0.f), b - sf::Vector2f(tirage, 0.f), b, epaisseur,
+                   Dessin::avecAlpha(Theme::cyan, alpha), avecTete);
+}
+
+// Stack and Queue: the band holding an element to its slot. It snaps once
+// the element has been pulled out.
+void Visualiseur::attache(sf::RenderTarget& cible, const sf::FloatRect& slot, sf::Vector2f centreElement) const
+{
+    Dessin::rectArrondi(cible, slot, 8.f, sf::Color::Transparent, Dessin::avecAlpha(Theme::cyan, 0.45f), 1.f);
+
+    if (glisse && !glisse->sorti)
+    {
+        const sf::Vector2f centre = slot.position + slot.size / 2.f;
+        const float longueur = std::hypot(centreElement.x - centre.x, centreElement.y - centre.y);
+        Dessin::ligne(cible, centre, centreElement, std::clamp(6.f - longueur / 28.f, 1.4f, 6.f), Theme::cyan);
+        Dessin::cercle(cible, centre, 4.f, Theme::cyan);
     }
 }
 
@@ -376,6 +667,9 @@ void Visualiseur::dessinerFond(sf::RenderTarget& cible) const
 {
     Dessin::degradeVertical(cible, zone, Theme::fondHaut, Theme::fondBas);
 
+    if (Theme::estClair())
+        return;
+
     constexpr float pas = 40.f;
     sf::VertexArray grille(sf::PrimitiveType::Lines);
     const float decalageX = std::fmod(temps * 4.f, pas);
@@ -418,8 +712,8 @@ void Visualiseur::dessinerEntete(sf::RenderTarget& cible) const
 {
     const sf::String titre = traduction.texte(cleTitre(affiche.type));
     sf::Text texteTitre(polices.titre, titre, 16);
-    texteTitre.setFillColor(Theme::cyan);
-    texteTitre.setLetterSpacing(1.6f);
+    texteTitre.setFillColor(Theme::estClair() ? Theme::texte : Theme::cyan);
+    texteTitre.setLetterSpacing(Theme::estClair() ? 1.f : 1.6f);
     texteTitre.setPosition({zone.position.x + 28.f, zone.position.y + 20.f});
     cible.draw(texteTitre);
 
@@ -448,7 +742,10 @@ void Visualiseur::dessinerEntete(sf::RenderTarget& cible) const
     }
     else
     {
-        const sf::String aide = traduction.texte("aide.clicDroit");
+        const char* cle = affiche.type == TypeStructure::Stack ? "aide.pile"
+                        : affiche.type == TypeStructure::Queue ? "aide.file"
+                        : affiche.type == TypeStructure::BinarySearchTree ? "aide.arbre" : "aide.clicDroit";
+        const sf::String aide = traduction.texte(cle);
         const float largeur = Dessin::largeurTexte(polices.texte, aide, 12);
         Dessin::texteGauche(cible, polices.texte, aide,
                             12, {zone.position.x + zone.size.x - largeur - 28.f, zone.position.y + 30.f},
@@ -485,9 +782,11 @@ void Visualiseur::dessinerMessageVide(sf::RenderTarget& cible) const
     const float pulse = pulsation();
 
     // A softly pulsing ring above the message
-    Dessin::cercle(cible, centre - sf::Vector2f(0.f, 56.f), 26.f + pulse * 3.f, sf::Color::Transparent,
+    if (!Theme::estClair())
+        Dessin::cercle(cible, centre - sf::Vector2f(0.f, 56.f), 26.f + pulse * 3.f, sf::Color::Transparent,
                    Dessin::avecAlpha(Theme::cyan, 0.25f + 0.2f * pulse), 2.f);
-    Dessin::cercle(cible, centre - sf::Vector2f(0.f, 56.f), 14.f, sf::Color::Transparent,
+    if (!Theme::estClair())
+        Dessin::cercle(cible, centre - sf::Vector2f(0.f, 56.f), 14.f, sf::Color::Transparent,
                    Dessin::avecAlpha(Theme::cyan, 0.5f), 2.f);
 
     const sf::String contenu = Dessin::couperLignes(
@@ -525,7 +824,8 @@ void Visualiseur::boite(sf::RenderTarget& cible, sf::Vector2f position, sf::Vect
                         int cle, bool vide) const
 {
     const sf::Vector2f centre = position + taille / 2.f;
-    const sf::Vector2f reduite = taille * std::max(0.01f, echelle);
+    const bool souleve = cle != CLE_FANTOME && estGlisse(cle);
+    const sf::Vector2f reduite = taille * std::max(0.01f, souleve ? echelle * 1.05f : echelle);
     const sf::FloatRect rect(centre - reduite / 2.f, reduite);
     const sf::Color couleur = couleurEtat(etat);
 
@@ -538,6 +838,10 @@ void Visualiseur::boite(sf::RenderTarget& cible, sf::Vector2f position, sf::Vect
                             Dessin::avecAlpha(Theme::texteDesactive, alpha), 1.5f);
         return;
     }
+
+    if (souleve)
+        Dessin::rectArrondi(cible, sf::FloatRect(rect.position + sf::Vector2f(5.f, 8.f), rect.size), 8.f,
+                            sf::Color(0, 0, 0, Theme::estClair() ? 32 : 110));
 
     if (etat != EtatVisuel::Normal && etat != EtatVisuel::Attenue)
         Dessin::lueurRect(cible, rect, 8.f, couleur, (0.7f + 0.3f * pulsation()) * alpha, 14.f);
@@ -554,6 +858,9 @@ void Visualiseur::boite(sf::RenderTarget& cible, sf::Vector2f position, sf::Vect
     {
         haut = Dessin::melanger(haut, couleur, 0.42f);
         bas = Dessin::melanger(bas, couleur, 0.16f);
+
+        if (Theme::estClair())
+            haut = bas = Dessin::melanger(Theme::elementBas, couleur, 0.24f);
     }
 
     Dessin::rectDegrade(cible, rect, 8.f, Dessin::avecAlpha(haut, alpha), Dessin::avecAlpha(bas, alpha),
@@ -602,7 +909,7 @@ void Visualiseur::noeud(sf::RenderTarget& cible, sf::Vector2f centre, float rayo
     if (etat == EtatVisuel::Attenue)
         remplissage = Dessin::melanger(Theme::fondHaut, Theme::attenue, 0.35f);
     else if (etat != EtatVisuel::Normal)
-        remplissage = Dessin::melanger(Theme::elementHaut, couleur, 0.4f);
+        remplissage = Dessin::melanger(Theme::elementHaut, couleur, Theme::estClair() ? 0.24f : 0.4f);
     else
         remplissage = Dessin::melanger(Theme::elementBas, Theme::elementHaut, 0.6f);
 
@@ -610,7 +917,8 @@ void Visualiseur::noeud(sf::RenderTarget& cible, sf::Vector2f centre, float rayo
                    Dessin::avecAlpha(couleur, alpha), 2.f);
 
     // Soft highlight on the upper half
-    Dessin::cercle(cible, centre - sf::Vector2f(0.f, r * 0.35f), r * 0.55f,
+    if (!Theme::estClair())
+        Dessin::cercle(cible, centre - sf::Vector2f(0.f, r * 0.35f), r * 0.55f,
                    Dessin::avecAlpha(sf::Color(255, 255, 255, 18), alpha));
 
     if (!texte.empty())
@@ -659,29 +967,74 @@ void Visualiseur::dessinerTableau(sf::RenderTarget& cible)
     const auto& valeurs = affiche.valeurs;
     const int n = static_cast<int>(valeurs.size());
     const Disposition d = disposerEnLignes(n, zoneDessin(), 66.f, 28.f, 1.f, 10.f, 66.f, 28.f);
+    emplacements = d.rects;
 
     std::vector<sf::FloatRect> rects;
 
     for (int i = 0; i < n; i++)
     {
-        ElementAnime& e = animer(i, d.rects[i].position);
+        const ElementAnime& e = animer(i, d.rects[emplacementDe(i)].position);
+        rects.push_back({e.position, d.rects[i].size});
+    }
+
+    if (tension > 0.f)
+    {
+        // One thread runs through the whole array; the dragged element pulls on it.
+        const std::vector<int> ordre = ordreAffichage(n);
+
+        for (int k = 0; k + 1 < n; k++)
+        {
+            const sf::FloatRect& a = rects[ordre[k]];
+            const sf::FloatRect& b = rects[ordre[k + 1]];
+            const bool memeLigne = std::abs(a.position.y - b.position.y) < 2.f;
+
+            if (memeLigne || estElastique(ordre[k]) || estElastique(ordre[k + 1]))
+            {
+                lienElastique(cible, {a.position.x + a.size.x, a.position.y + a.size.y / 2.f},
+                              {b.position.x, b.position.y + b.size.y / 2.f}, false, tension);
+            }
+        }
+    }
+
+    if (glisse)
+        Dessin::rectArrondi(cible, d.rects[glisse->destination], 8.f, sf::Color::Transparent,
+                            Dessin::avecAlpha(Theme::cyan, 0.45f), 1.f);
+
+    // Empty slots at the back, the dragged element on top.
+    std::vector<int> ordreDessin;
+    for (int i = 0; i < n; i++)
+    {
+        if (valeurs[i] == CASE_VIDE)
+            ordreDessin.push_back(i);
+    }
+    for (int i = 0; i < n; i++)
+    {
+        if (valeurs[i] != CASE_VIDE && !estGlisse(i))
+            ordreDessin.push_back(i);
+    }
+    if (glisse)
+        ordreDessin.push_back(glisse->cle);
+
+    for (int i : ordreDessin)
+    {
+        ElementAnime& e = animes[i];
         const bool vide = valeurs[i] == CASE_VIDE;
         const std::string texte = vide ? "" : std::to_string(valeurs[i]);
 
         e.cercle = false;
         e.taille = d.rects[i].size;
         e.texte = texte;
-        e.etat = surbrillance.etat(i);
+        e.etat = estGlisse(i) ? EtatVisuel::Actif : surbrillance.etat(i);
 
-        rects.push_back({e.position, d.rects[i].size});
         boite(cible, e.position, d.rects[i].size, apparitionEchelle(e.apparition), 1.f,
-              surbrillance.etat(i), texte, taillePolice(d.taille * 0.34f, 11, 22), i, vide);
+              e.etat, texte, taillePolice(d.taille * 0.34f, 11, 22), i, vide);
     }
 
     for (int i = 0; i < n; i++)
     {
         Dessin::texteCentre(cible, polices.texte, std::to_string(i), taillePolice(d.taille * 0.2f, 10, 13),
-                            {rects[i].position.x + rects[i].size.x / 2.f, rects[i].position.y + rects[i].size.y + 14.f},
+                            {d.rects[i].position.x + d.rects[i].size.x / 2.f,
+                             d.rects[i].position.y + d.rects[i].size.y + 14.f},
                             Theme::texteSecondaire);
     }
 
@@ -699,6 +1052,8 @@ void Visualiseur::dessinerListe(sf::RenderTarget& cible)
 
     // One extra slot for the NULL terminator.
     const Disposition d = disposerEnLignes(n + 1, zoneDessin(), 52.f, 30.f, 1.75f, 40.f, 84.f, 40.f, true);
+    emplacements.assign(d.rects.begin(), d.rects.begin() + n);
+    const std::vector<int> ordre = ordreAffichage(n);
     const float h = d.taille;
     const float largeurValeur = h * 1.05f;
     const unsigned int taille = taillePolice(h * 0.36f, 11, 19);
@@ -713,24 +1068,34 @@ void Visualiseur::dessinerListe(sf::RenderTarget& cible)
             continue;
         }
 
-        ElementAnime& e = animer(i, d.rects[i].position);
+        ElementAnime& e = animer(i, d.rects[emplacementDe(i)].position);
         e.cercle = false;
         e.taille = d.rects[i].size;
         e.texte = std::to_string(valeurs[i]);
-        e.etat = surbrillance.etat(i);
+        e.etat = estGlisse(i) ? EtatVisuel::Actif : surbrillance.etat(i);
         rects.push_back({e.position, d.rects[i].size});
     }
 
+    if (glisse)
+        Dessin::rectArrondi(cible, d.rects[glisse->destination], 8.f, sf::Color::Transparent,
+                            Dessin::avecAlpha(Theme::cyan, 0.45f), 1.f);
+
     // Arrows first, nodes on top
-    for (int i = 0; i < n; i++)
+    for (int k = 0; k < n; k++)
     {
+        const int i = ordre[k];
+        const int j = k + 1 < n ? ordre[k + 1] : n;
         const sf::FloatRect& r = rects[i];
-        const sf::FloatRect& suivant = rects[i + 1];
+        const sf::FloatRect& suivant = rects[j];
         const sf::Vector2f pointeur(r.position.x + largeurValeur + (r.size.x - largeurValeur) / 2.f,
                                     r.position.y + h / 2.f);
         const float centreSuivantY = suivant.position.y + h / 2.f;
 
-        if (std::abs(suivant.position.y - r.position.y) < h * 0.6f)
+        if (estElastique(i) || estElastique(j))
+        {
+            lienElastique(cible, pointeur, {suivant.position.x - 4.f, centreSuivantY}, true, 1.f);
+        }
+        else if (std::abs(suivant.position.y - r.position.y) < h * 0.6f)
         {
             Dessin::fleche(cible, pointeur, {suivant.position.x - 3.f, centreSuivantY}, 2.f, Theme::lien);
         }
@@ -747,11 +1112,20 @@ void Visualiseur::dessinerListe(sf::RenderTarget& cible)
         }
     }
 
+    std::vector<int> ordreDessin;
     for (int i = 0; i < n; i++)
+    {
+        if (!estGlisse(i))
+            ordreDessin.push_back(i);
+    }
+    if (glisse)
+        ordreDessin.push_back(glisse->cle);
+
+    for (int i : ordreDessin)
     {
         const sf::FloatRect& r = rects[i];
         ElementAnime& e = animes[i];
-        const EtatVisuel etat = surbrillance.etat(i);
+        const EtatVisuel etat = e.etat;
         const float echelle = apparitionEchelle(e.apparition);
 
         boite(cible, r.position, r.size, echelle, 1.f, etat, "", taille, i);
@@ -768,7 +1142,7 @@ void Visualiseur::dessinerListe(sf::RenderTarget& cible)
                                     r.position.y + h / 2.f);
         Dessin::cercle(cible, pointeur, 4.f, Theme::cyan);
 
-        if (i == 0)
+        if (i == ordre[0])
         {
             const sf::Vector2f haut(r.position.x + largeurValeur / 2.f, r.position.y);
             Dessin::texteCentre(cible, polices.texte, traduction.texte("etiquette.tete"), 12,
@@ -808,13 +1182,15 @@ void Visualiseur::dessinerPile(sf::RenderTarget& cible)
     Dessin::ligneLueur(cible, {x + largeur + 12.f, bas - hauteurConteneur}, {x + largeur + 12.f, bas + 8.f}, 3.f, conteneur, 0.6f);
     Dessin::ligneLueur(cible, {x - 13.5f, bas + 8.f}, {x + largeur + 13.5f, bas + 8.f}, 3.f, conteneur, 0.6f);
 
+    std::vector<sf::FloatRect> slots;
     std::vector<sf::FloatRect> rects;
 
     for (int i = 0; i < n; i++)
     {
         const sf::Vector2f cibleP(x, bas - (i + 1) * h + 1.f);
-        ElementAnime& e = animer(i, cibleP);
         const sf::Vector2f taillePos(largeur, h - 3.f);
+        slots.push_back({cibleP, taillePos});
+        ElementAnime& e = animer(i, cibleP);
 
         e.cercle = false;
         e.taille = taillePos;
@@ -822,8 +1198,19 @@ void Visualiseur::dessinerPile(sf::RenderTarget& cible)
         e.etat = surbrillance.etat(i);
 
         rects.push_back({e.position, taillePos});
-        boite(cible, e.position, taillePos, apparitionEchelle(e.apparition), 1.f, surbrillance.etat(i),
-              std::to_string(valeurs[i]), taille, i);
+
+        if (!estGlisse(i))
+            boite(cible, e.position, taillePos, apparitionEchelle(e.apparition), 1.f, e.etat, e.texte, taille, i);
+    }
+
+    emplacements = slots;
+
+    if (glisse)
+    {
+        const int i = glisse->cle;
+        attache(cible, slots[i], rects[i].position + rects[i].size / 2.f);
+        boite(cible, rects[i].position, rects[i].size, 1.f, 1.f,
+              glisse->sorti ? EtatVisuel::Supprime : EtatVisuel::Actif, animes[i].texte, taille, i);
     }
 
     const float yHaut = bas - n * h + h / 2.f;
@@ -852,6 +1239,7 @@ void Visualiseur::dessinerFile(sf::RenderTarget& cible)
     const auto& valeurs = affiche.valeurs;
     const int n = static_cast<int>(valeurs.size());
     const Disposition d = disposerEnLignes(n, zoneDessin(), 62.f, 28.f, 1.f, 10.f, 80.f, 34.f);
+    emplacements = d.rects;
 
     std::vector<sf::FloatRect> rects;
 
@@ -864,12 +1252,14 @@ void Visualiseur::dessinerFile(sf::RenderTarget& cible)
         e.etat = surbrillance.etat(i);
 
         rects.push_back({e.position, d.rects[i].size});
-        boite(cible, e.position, d.rects[i].size, apparitionEchelle(e.apparition), 1.f, surbrillance.etat(i),
-              std::to_string(valeurs[i]), taillePolice(d.taille * 0.34f, 11, 22), i);
+
+        if (!estGlisse(i))
+            boite(cible, e.position, d.rects[i].size, apparitionEchelle(e.apparition), 1.f, e.etat, e.texte,
+                  taillePolice(d.taille * 0.34f, 11, 22), i);
     }
 
-    const sf::FloatRect& premier = rects.front();
-    const sf::FloatRect& dernier = rects.back();
+    const sf::FloatRect& premier = d.rects.front();
+    const sf::FloatRect& dernier = d.rects.back();
 
     Dessin::texteCentre(cible, polices.texte, traduction.texte("etiquette.debut"), 12,
                         {premier.position.x + premier.size.x / 2.f, premier.position.y + premier.size.y + 36.f},
@@ -884,6 +1274,15 @@ void Visualiseur::dessinerFile(sf::RenderTarget& cible)
     Dessin::fleche(cible, {dernier.position.x + dernier.size.x / 2.f, dernier.position.y + dernier.size.y + 24.f},
                    {dernier.position.x + dernier.size.x / 2.f, dernier.position.y + dernier.size.y + 4.f},
                    2.f, Theme::ambre, 8.f);
+
+    if (glisse)
+    {
+        const int i = glisse->cle;
+        attache(cible, d.rects[i], rects[i].position + rects[i].size / 2.f);
+        boite(cible, rects[i].position, rects[i].size, 1.f, 1.f,
+              glisse->sorti ? EtatVisuel::Supprime : EtatVisuel::Actif, animes[i].texte,
+              taillePolice(d.taille * 0.34f, 11, 22), i);
+    }
 
     badgesLineaires(cible, rects, true);
 }
@@ -927,18 +1326,47 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
     const unsigned int taille = taillePolice(rayon * 0.72f, 9, 17);
 
     std::map<int, sf::Vector2f> positions;   // keyed by node index
+    std::map<int, sf::Vector2f> cibles;
+
+    for (const auto& p : placements)
+    {
+        cibles[p.indice] = {z.position.x + (p.rang + 0.5f) * espaceX,
+                            z.position.y + 30.f + rayon + p.profondeur * hauteurNiveau};
+    }
+
+    if (glisse)
+    {
+        // The subtree is towed by the dragged node, less and less with depth.
+        const int racineGlissee = affiche.indiceNoeud(glisse->cle);
+
+        std::function<void(int, sf::Vector2f)> tirer = [&](int indice, sf::Vector2f decalage)
+        {
+            if (indice < 0)
+                return;
+
+            cibles[indice] += decalage;
+            tirer(affiche.noeuds[indice].gauche, decalage * 0.5f);
+            tirer(affiche.noeuds[indice].droite, decalage * 0.5f);
+        };
+
+        if (racineGlissee >= 0)
+        {
+            const sf::Vector2f decalage = glisse->souris - glisse->prise - cibles[racineGlissee];
+            tirer(affiche.noeuds[racineGlissee].gauche, decalage * 0.5f);
+            tirer(affiche.noeuds[racineGlissee].droite, decalage * 0.5f);
+        }
+    }
 
     for (const auto& p : placements)
     {
         const int valeur = affiche.noeuds[p.indice].valeur;
-        const sf::Vector2f cibleP(z.position.x + (p.rang + 0.5f) * espaceX,
-                                  z.position.y + 30.f + rayon + p.profondeur * hauteurNiveau);
+        const sf::Vector2f cibleP = cibles[p.indice];
         ElementAnime& e = animer(valeur, cibleP);
 
         e.cercle = true;
         e.taille = {rayon, rayon};
         e.texte = std::to_string(valeur);
-        e.etat = surbrillance.etat(valeur);
+        e.etat = estGlisse(valeur) ? EtatVisuel::Actif : surbrillance.etat(valeur);
         positions[p.indice] = e.position;
     }
 
@@ -956,7 +1384,12 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
             const bool surligne = etatParent != EtatVisuel::Normal && etatEnfant != EtatVisuel::Normal &&
                                   etatParent != EtatVisuel::Attenue && etatEnfant != EtatVisuel::Attenue;
 
-            if (surligne)
+            const sf::Vector2f delta = positions[enfant] - positions[p.indice];
+            const float epaisseur = std::clamp(4.f - std::hypot(delta.x, delta.y) / 110.f, 1.2f, 3.4f);
+
+            if (estElastique(parent.valeur) || estElastique(affiche.noeuds[enfant].valeur))
+                Dessin::ligne(cible, positions[p.indice], positions[enfant], epaisseur, Theme::cyan);
+            else if (surligne)
                 Dessin::ligneLueur(cible, positions[p.indice], positions[enfant], 2.5f, couleurEtat(etatEnfant), 0.8f);
             else
                 Dessin::ligne(cible, positions[p.indice], positions[enfant], 2.f, Theme::lien);
@@ -969,7 +1402,7 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
         ElementAnime& e = animes[valeur];
 
         noeud(cible, positions[p.indice], rayon, apparitionEchelle(e.apparition), 1.f,
-              surbrillance.etat(valeur), std::to_string(valeur), taille, valeur);
+              e.etat, e.texte, taille, valeur);
 
         auto it = surbrillance.etiquettes.find(valeur);
         if (it != surbrillance.etiquettes.end())
@@ -1038,7 +1471,9 @@ void Visualiseur::dessinerGraphe(sf::RenderTarget& cible)
         segments.push_back({arete.source, arete.destination, debut, fin});
 
         const bool surligne = surbrillance.aretes.count({arete.source, arete.destination}) > 0;
-        const sf::Color couleur = surligne ? Theme::trouve : Theme::lien;
+        const bool tiree = sommetEnDeplacement &&
+                           (*sommetEnDeplacement == arete.source || *sommetEnDeplacement == arete.destination);
+        const sf::Color couleur = surligne ? Theme::trouve : (tiree ? Theme::cyan : Theme::lien);
 
         if (surligne)
         {

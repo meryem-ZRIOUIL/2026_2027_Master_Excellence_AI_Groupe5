@@ -117,6 +117,31 @@ int LinkedList::obtenir(int position) const
     return courant->valeur;
 }
 
+bool LinkedList::deplacer(int origine, int destination)
+{
+    if (origine < 0 || origine >= taille || destination < 0 || destination >= taille)
+        return false;
+
+    // `lien` is the pointer to change: the head or some node's `suivant`.
+    NoeudListe** lien = &tete;
+
+    for (int i = 0; i < origine; i++)
+        lien = &(*lien)->suivant;
+
+    NoeudListe* noeud = *lien;
+    *lien = noeud->suivant;
+
+    lien = &tete;
+
+    for (int i = 0; i < destination; i++)
+        lien = &(*lien)->suivant;
+
+    noeud->suivant = *lien;
+    *lien = noeud;
+
+    return true;
+}
+
 void LinkedList::inverser()
 {
     NoeudListe* precedent = nullptr;

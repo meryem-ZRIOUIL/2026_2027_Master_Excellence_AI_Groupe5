@@ -87,8 +87,8 @@ void BoutonIcone::dessiner(sf::RenderTarget& cible) const
 
     if (principal)
     {
-        Dessin::cercle(cible, centre, rayon, eclaire ? sf::Color(30, 190, 240) : sf::Color(0, 160, 210),
-                       Dessin::avecAlpha(Theme::cyan, 0.9f), 1.5f);
+        Dessin::cercle(cible, centre, rayon, eclaire ? Theme::primaireSurvolHaut : Theme::primaireHaut,
+                       Theme::estClair() ? Theme::primaireHaut : Dessin::avecAlpha(Theme::cyan, 0.9f), 1.5f);
     }
     else
     {
@@ -99,7 +99,7 @@ void BoutonIcone::dessiner(sf::RenderTarget& cible) const
 
     sf::Color couleur = principal ? sf::Color::White : (eclaire ? Theme::cyan : Theme::texte);
     if (!actif)
-        couleur = Theme::texteDesactive;
+        couleur = principal && Theme::estClair() ? sf::Color(255, 255, 255, 120) : Theme::texteDesactive;
 
     const float u = rayon * 0.42f;
 

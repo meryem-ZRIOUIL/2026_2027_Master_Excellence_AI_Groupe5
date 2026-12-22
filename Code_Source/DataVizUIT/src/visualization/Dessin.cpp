@@ -78,6 +78,9 @@ namespace Dessin
     void rectArrondi(sf::RenderTarget& cible, const sf::FloatRect& rect, float rayon,
                      sf::Color remplissage, sf::Color contour, float epaisseurContour)
     {
+        if (Theme::estClair())
+            rayon = std::min(rayon, 3.f);
+
         const auto points = pointsArrondis(rect, rayon);
         sf::ConvexShape forme(points.size());
 
@@ -98,6 +101,9 @@ namespace Dessin
     void rectDegrade(sf::RenderTarget& cible, const sf::FloatRect& rect, float rayon,
                      sf::Color haut, sf::Color bas, sf::Color contour, float epaisseurContour)
     {
+        if (Theme::estClair())
+            rayon = std::min(rayon, 3.f);
+
         const auto points = pointsArrondis(rect, rayon);
         sf::VertexArray eventail(sf::PrimitiveType::TriangleFan);
 
@@ -122,6 +128,9 @@ namespace Dessin
     void lueurRect(sf::RenderTarget& cible, const sf::FloatRect& rect, float rayon,
                    sf::Color couleur, float intensite, float portee)
     {
+        if (Theme::estClair())
+            return;
+
         constexpr int couches = 4;
 
         for (int k = couches; k >= 1; k--)
@@ -139,6 +148,9 @@ namespace Dessin
     void lueurCercle(sf::RenderTarget& cible, sf::Vector2f centre, float rayon,
                      sf::Color couleur, float intensite, float portee)
     {
+        if (Theme::estClair())
+            return;
+
         constexpr int couches = 5;
 
         for (int k = couches; k >= 1; k--)
@@ -198,8 +210,12 @@ namespace Dessin
     void ligneLueur(sf::RenderTarget& cible, sf::Vector2f a, sf::Vector2f b, float epaisseur,
                     sf::Color couleur, float intensite)
     {
-        ligne(cible, a, b, epaisseur + 8.f, avecAlpha(couleur, 0.08f * intensite * 3.f));
-        ligne(cible, a, b, epaisseur + 4.f, avecAlpha(couleur, 0.16f * intensite * 2.f));
+        if (!Theme::estClair())
+        {
+            ligne(cible, a, b, epaisseur + 8.f, avecAlpha(couleur, 0.08f * intensite * 3.f));
+            ligne(cible, a, b, epaisseur + 4.f, avecAlpha(couleur, 0.16f * intensite * 2.f));
+        }
+
         ligne(cible, a, b, epaisseur, couleur);
     }
 
@@ -226,13 +242,59 @@ namespace Dessin
         cible.draw(tete);
     }
 
+    void courbe(sf::RenderTarget& cible, sf::Vector2f a, sf::Vector2f controleA, sf::Vector2f controleB,
+                sf::Vector2f b, float epaisseur, sf::Color couleur, bool avecTete)
+    {
+        constexpr int segments = 28;
+        const float demi = epaisseur / 2.f;
+
+        auto point = [&](float t)
+        {
+            const float u = 1.f - t;
+            return a * (u * u * u) + controleA * (3.f * u * u * t) + controleB * (3.f * u * t * t) + b * (t * t * t);
+        };
+
+        sf::VertexArray ruban(sf::PrimitiveType::TriangleStrip);
+        sf::Vector2f direction(1.f, 0.f);
+
+        for (int i = 0; i <= segments; i++)
+        {
+            const float t = static_cast<float>(i) / segments;
+            const sf::Vector2f delta = point(std::min(1.f, t + 0.01f)) - point(std::max(0.f, t - 0.01f));
+            const float longueur = std::hypot(delta.x, delta.y);
+
+            if (longueur > 0.001f)
+                direction = delta / longueur;
+
+            const sf::Vector2f normale(-direction.y, direction.x);
+            const sf::Vector2f p = point(t);
+            ruban.append({p + normale * demi, couleur});
+            ruban.append({p - normale * demi, couleur});
+        }
+
+        cible.draw(ruban);
+
+        if (avecTete)
+        {
+            const sf::Vector2f normale(-direction.y, direction.x);
+            sf::ConvexShape tete(3);
+            tete.setPoint(0, b + direction * 2.f);
+            tete.setPoint(1, b - direction * 9.f + normale * 6.f);
+            tete.setPoint(2, b - direction * 9.f - normale * 6.f);
+            tete.setFillColor(couleur);
+            cible.draw(tete);
+        }
+    }
+
     void texteCentre(sf::RenderTarget& cible, const sf::Font& police, const sf::String& contenu,
                      unsigned int taille, sf::Vector2f centre, sf::Color couleur)
     {
         sf::Text texte(police, contenu, taille);
         texte.setFillColor(couleur);
         const sf::FloatRect bornes = texte.getLocalBounds();
-        texte.setOrigin({bornes.position.x + bornes.size.x / 2.f, bornes.position.y + bornes.size.y / 2.f});
+        // Whole pixels only, otherwise the glyphs are blurred.
+        texte.setOrigin({std::round(bornes.position.x + bornes.size.x / 2.f),
+                         std::round(bornes.position.y + bornes.size.y / 2.f)});
         texte.setPosition({std::round(centre.x), std::round(centre.y)});
         cible.draw(texte);
     }

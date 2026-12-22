@@ -76,6 +76,7 @@ add_executable(DataVizUIT
     src/animation/EtapeAnimation.cpp
 
     src/visualization/Dessin.cpp
+    src/visualization/Theme.cpp
     src/visualization/Traduction.cpp
     src/visualization/Visualiseur.cpp
     src/visualization/Interface.cpp
