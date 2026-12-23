@@ -19,6 +19,8 @@ private:
     void afficherRecursif(NoeudArbre* noeud, int niveau) const;
     void viderRecursif(NoeudArbre* noeud);
     void parcoursInfixeRecursif(const NoeudArbre* noeud, std::vector<int>& resultat) const;
+    void parcoursPrefixeRecursif(const NoeudArbre* noeud, std::vector<int>& resultat) const;
+    void parcoursPostfixeRecursif(const NoeudArbre* noeud, std::vector<int>& resultat) const;
 
 public:
     BinarySearchTree();
@@ -43,4 +45,6 @@ public:
     std::vector<int> cheminRecherche(int valeur) const;
 
     std::vector<int> parcoursInfixe() const;
+    std::vector<int> parcoursPrefixe() const;
+    std::vector<int> parcoursPostfixe() const;
 };

@@ -80,3 +80,50 @@ endif()
 add_custom_command(TARGET DataVizUIT POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:DataVizUIT>/assets)
+
+
+# ------------------------------------------------------------------
+# Unit Tests
+# ------------------------------------------------------------------
+include(CTest)
+
+if(BUILD_TESTING)
+    add_executable(test_binary_search_tree
+        tests/test_binary_search_tree.cpp
+        src/structures/StructureDonnees.cpp
+        src/structures/NoeudArbre.cpp
+        src/structures/BinarySearchTree.cpp
+    )
+
+    target_include_directories(test_binary_search_tree PRIVATE include)
+
+    if(MSVC)
+        target_compile_options(test_binary_search_tree PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_binary_search_tree PRIVATE -UNDEBUG)
+    endif()
+
+    add_test(
+        NAME BinarySearchTreeTests
+        COMMAND test_binary_search_tree
+    )
+endif()
+
+# Animation engine
+target_sources(DataVizUIT PRIVATE
+    src/animation/EtapeAnimation.cpp
+    src/animation/MoteurAnimation.cpp
+)
+
+# Animation tests
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_animation
+        tests/test_animation.cpp
+        src/animation/EtapeAnimation.cpp
+        src/animation/MoteurAnimation.cpp
+    )
+    target_include_directories(test_animation PRIVATE include)
+    target_compile_features(test_animation PRIVATE cxx_std_17)
+    add_test(NAME animation_tests COMMAND test_animation)
+endif()

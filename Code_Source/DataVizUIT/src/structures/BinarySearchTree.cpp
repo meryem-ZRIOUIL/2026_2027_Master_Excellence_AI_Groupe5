@@ -221,3 +221,40 @@ std::vector<int> BinarySearchTree::parcoursInfixe() const
     parcoursInfixeRecursif(racine, resultat);
     return resultat;
 }
+
+
+void BinarySearchTree::parcoursPrefixeRecursif(
+    const NoeudArbre* noeud, std::vector<int>& resultat) const
+{
+    if (noeud == nullptr)
+        return;
+
+    resultat.push_back(noeud->valeur);
+    parcoursPrefixeRecursif(noeud->gauche, resultat);
+    parcoursPrefixeRecursif(noeud->droite, resultat);
+}
+
+std::vector<int> BinarySearchTree::parcoursPrefixe() const
+{
+    std::vector<int> resultat;
+    parcoursPrefixeRecursif(racine, resultat);
+    return resultat;
+}
+
+void BinarySearchTree::parcoursPostfixeRecursif(
+    const NoeudArbre* noeud, std::vector<int>& resultat) const
+{
+    if (noeud == nullptr)
+        return;
+
+    parcoursPostfixeRecursif(noeud->gauche, resultat);
+    parcoursPostfixeRecursif(noeud->droite, resultat);
+    resultat.push_back(noeud->valeur);
+}
+
+std::vector<int> BinarySearchTree::parcoursPostfixe() const
+{
+    std::vector<int> resultat;
+    parcoursPostfixeRecursif(racine, resultat);
+    return resultat;
+}
