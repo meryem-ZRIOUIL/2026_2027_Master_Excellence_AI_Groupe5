@@ -26,8 +26,12 @@ public:
 
     Visualiseur(const Polices& polices, const Traduction& traduction);
 
-    void setZone(const sf::FloatRect& nouvelleZone);
+    // `reference`: size of the drawing area outside lessons. Vertex positions
+    // are stored for that size and scaled when the area shrinks.
+    void setZone(const sf::FloatRect& nouvelleZone, sf::Vector2f reference);
+    void setLecon(bool valeur);     // leaves room for variable labels, hides the mouse hints
     sf::FloatRect getZone() const;
+    sf::Vector2f getTailleReference() const;
 
     // Shows a snapshot with its highlights (one animation step).
     void afficher(const Instantane& instantane, const Surbrillance& nouvelleSurbrillance);
@@ -44,6 +48,9 @@ public:
     void setSelection(std::optional<int> cle);
     void setSommetEnDeplacement(std::optional<int> id);
     void setApercuArete(std::optional<int> sourceId, sf::Vector2f sourisEcran);
+    // False between a change of picture and the next frame: the clickable areas
+    // still describe the previous picture.
+    bool estAJour() const;
     std::optional<int> elementA(sf::Vector2f pointEcran) const;
     std::optional<std::pair<int, int>> areteA(sf::Vector2f pointEcran) const;
     sf::Vector2f positionEcranSommet(int id) const;
@@ -117,8 +124,11 @@ private:
     const Polices& polices;
     const Traduction& traduction;
     sf::FloatRect zone;
+    sf::Vector2f tailleReference;
+    bool lecon = false;
 
     Instantane affiche;
+    bool dessine = false;       // is `affiche` really on screen yet?
     Surbrillance surbrillance;
 
     std::map<int, ElementAnime> animes;
@@ -141,6 +151,7 @@ private:
 
     sf::FloatRect zoneDessin() const;
     float pulsation() const;
+    sf::Vector2f echelleGraphe() const;
 
     ElementAnime& animer(int cle, sf::Vector2f cible, bool lisser = true);
     void nettoyerAnimes();
@@ -170,6 +181,9 @@ private:
 
     void dessinerTableau(sf::RenderTarget& cible);
     void dessinerListe(sf::RenderTarget& cible);
+    void dessinerChaine(sf::RenderTarget& cible);       // list with its real pointers
+    // Names of the variables designating an element, stacked upwards from `bas`.
+    void pointeurs(sf::RenderTarget& cible, int cle, sf::Vector2f bas, float alignement = 0.f) const;
     void dessinerPile(sf::RenderTarget& cible);
     void dessinerFile(sf::RenderTarget& cible);
     void dessinerArbre(sf::RenderTarget& cible);

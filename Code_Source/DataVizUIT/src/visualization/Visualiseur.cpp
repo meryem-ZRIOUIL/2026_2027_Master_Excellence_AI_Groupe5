@@ -141,9 +141,27 @@ Visualiseur::Visualiseur(const Polices& polices, const Traduction& traduction)
 // STATE
 // ==========================================
 
-void Visualiseur::setZone(const sf::FloatRect& nouvelleZone)
+void Visualiseur::setZone(const sf::FloatRect& nouvelleZone, sf::Vector2f reference)
 {
     zone = nouvelleZone;
+    tailleReference = reference;
+}
+
+sf::Vector2f Visualiseur::getTailleReference() const
+{
+    return tailleReference;
+}
+
+sf::Vector2f Visualiseur::echelleGraphe() const
+{
+    // A little less than the area during a lesson, for the labels under vertices.
+    const float marge = lecon ? 22.f : 0.f;
+    return {zone.size.x / std::max(1.f, tailleReference.x), (zone.size.y - marge) / std::max(1.f, tailleReference.y)};
+}
+
+void Visualiseur::setLecon(bool valeur)
+{
+    lecon = valeur;
 }
 
 sf::FloatRect Visualiseur::getZone() const
@@ -310,7 +328,68 @@ void Visualiseur::ajouterFantome(const ElementAnime& element)
 // find where each one went so its box travels there instead of being relabelled.
 void Visualiseur::changerAffiche(const Instantane& instantane)
 {
+    if (!(instantane == affiche))
+        dessine = false;
+
     const bool lineaire = instantane.type != TypeStructure::BinarySearchTree && instantane.type != TypeStructure::Graph;
+    const bool arbre = instantane.type == TypeStructure::BinarySearchTree;
+
+    // Traced pictures identify nodes, live ones use values or positions.
+    if (instantane.type == affiche.type && (arbre || instantane.chainee || affiche.chainee))
+    {
+        std::map<int, int> correspondance;      // new key -> old key
+
+        if (arbre)
+        {
+            for (const NoeudVue& n : instantane.noeuds)
+            {
+                for (const NoeudVue& ancien : affiche.noeuds)
+                {
+                    if (ancien.valeur == n.valeur && !correspondance.count(n.cle))
+                        correspondance[n.cle] = ancien.cle;
+                }
+                for (const NoeudVue& ancien : affiche.noeuds)
+                {
+                    if (ancien.cle == n.cle)
+                        correspondance[n.cle] = ancien.cle;
+                }
+            }
+        }
+        else if (instantane.chainee != affiche.chainee)
+        {
+            const std::vector<int> avant = affiche.clesOrdonnees();
+            const std::vector<int> apres = instantane.clesOrdonnees();
+
+            for (std::size_t i = 0; i < avant.size() && i < apres.size(); i++)
+                correspondance[apres[i]] = avant[i];
+        }
+        else
+        {
+            affiche = instantane;
+            return;
+        }
+
+        std::map<int, ElementAnime> nouveaux;
+
+        for (const auto& [nouvelle, ancienne] : correspondance)
+        {
+            auto it = animes.find(ancienne);
+            if (it != animes.end())
+                nouveaux[nouvelle] = it->second;
+        }
+
+        for (const auto& [cle, element] : animes)
+        {
+            const bool repris = std::any_of(correspondance.begin(), correspondance.end(),
+                                            [cle = cle](const auto& c) { return c.second == cle; });
+            if (!repris)
+                ajouterFantome(element);
+        }
+
+        animes = std::move(nouveaux);
+        affiche = instantane;
+        return;
+    }
 
     if (!lineaire || instantane.type != affiche.type || instantane.valeurs == affiche.valeurs)
     {
@@ -561,6 +640,11 @@ void Visualiseur::attache(sf::RenderTarget& cible, const sf::FloatRect& slot, sf
 // MOUSE QUERIES
 // ==========================================
 
+bool Visualiseur::estAJour() const
+{
+    return dessine;
+}
+
 std::optional<int> Visualiseur::elementA(sf::Vector2f point) const
 {
     for (auto it = zones.rbegin(); it != zones.rend(); ++it)
@@ -613,15 +697,16 @@ sf::Vector2f Visualiseur::positionEcranSommet(int id) const
 
 sf::Vector2f Visualiseur::versLocal(sf::Vector2f pointEcran) const
 {
-    return pointEcran - zone.position;
+    const sf::Vector2f echelle = echelleGraphe();
+    return {(pointEcran.x - zone.position.x) / echelle.x, (pointEcran.y - zone.position.y) / echelle.y};
 }
 
 sf::Vector2f Visualiseur::limiterAuCanvas(sf::Vector2f pointLocal) const
 {
     const float minX = RAYON_SOMMET + 12.f;
     const float minY = MARGE_ENTETE + RAYON_SOMMET + 6.f;
-    const float maxX = std::max(minX, zone.size.x - RAYON_SOMMET - 12.f);
-    const float maxY = std::max(minY, zone.size.y - MARGE_LEGENDE - RAYON_SOMMET - 14.f);
+    const float maxX = std::max(minX, tailleReference.x - RAYON_SOMMET - 12.f);
+    const float maxY = std::max(minY, tailleReference.y - MARGE_LEGENDE - RAYON_SOMMET - 14.f);
 
     return {std::clamp(pointLocal.x, minX, maxX), std::clamp(pointLocal.y, minY, maxY)};
 }
@@ -634,6 +719,7 @@ void Visualiseur::dessiner(sf::RenderTarget& cible)
 {
     zones.clear();
     segments.clear();
+    dessine = true;
 
     for (auto& [cle, element] : animes)
         element.vu = false;
@@ -653,7 +739,12 @@ void Visualiseur::dessiner(sf::RenderTarget& cible)
     switch (affiche.type)
     {
         case TypeStructure::Array:            dessinerTableau(cible); break;
-        case TypeStructure::LinkedList:       dessinerListe(cible); break;
+        case TypeStructure::LinkedList:
+            if (affiche.chainee)
+                dessinerChaine(cible);
+            else
+                dessinerListe(cible);
+            break;
         case TypeStructure::Stack:            dessinerPile(cible); break;
         case TypeStructure::Queue:            dessinerFile(cible); break;
         case TypeStructure::BinarySearchTree: dessinerArbre(cible); break;
@@ -728,6 +819,11 @@ void Visualiseur::dessinerEntete(sf::RenderTarget& cible) const
     {
         detail = traduction.formater("canvas.taille", {std::to_string(affiche.taille())});
     }
+
+    // The program has its own `taille` variable: a second count next to it
+    // would disagree in the middle of an operation.
+    if (lecon)
+        return;
 
     const float x = zone.position.x + 28.f + texteTitre.getLocalBounds().size.x + 20.f;
     Dessin::texteGauche(cible, polices.texte, detail, 13, {x, zone.position.y + 30.f}, Theme::texteSecondaire);
@@ -966,7 +1062,8 @@ void Visualiseur::dessinerTableau(sf::RenderTarget& cible)
 {
     const auto& valeurs = affiche.valeurs;
     const int n = static_cast<int>(valeurs.size());
-    const Disposition d = disposerEnLignes(n, zoneDessin(), 66.f, 28.f, 1.f, 10.f, 66.f, 28.f);
+    const Disposition d = disposerEnLignes(n, zoneDessin(), 66.f, 28.f, 1.f, 10.f, lecon ? 118.f : 66.f,
+                                           lecon ? 80.f : 28.f, lecon);
     emplacements = d.rects;
 
     std::vector<sf::FloatRect> rects;
@@ -1039,6 +1136,9 @@ void Visualiseur::dessinerTableau(sf::RenderTarget& cible)
     }
 
     badgesLineaires(cible, rects, true);
+
+    for (int i = 0; i < n; i++)
+        pointeurs(cible, i, {rects[i].position.x + rects[i].size.x / 2.f, rects[i].position.y - 6.f});
 }
 
 // ==========================================
@@ -1305,18 +1405,42 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
 
     // In-order rank gives the x position, depth gives the y position:
     // nodes never overlap and the left < node < right rule is visible.
+    // During a traced operation some nodes may not be linked: they keep the
+    // place their value gives them, at the depth they had.
     std::function<void(int, int)> parcourir = [&](int indice, int profondeur)
     {
         if (indice < 0)
             return;
 
-        parcourir(affiche.noeuds[indice].gauche, profondeur + 1);
-        placements.push_back({indice, static_cast<int>(placements.size()), profondeur});
+        placements.push_back({indice, 0, profondeur});
         profondeurMax = std::max(profondeurMax, profondeur);
+        parcourir(affiche.noeuds[indice].gauche, profondeur + 1);
         parcourir(affiche.noeuds[indice].droite, profondeur + 1);
     };
 
-    parcourir(0, 0);
+    parcourir(affiche.racine, 0);
+
+    for (int i = 0; i < static_cast<int>(affiche.noeuds.size()); i++)
+    {
+        if (affiche.noeuds[i].profondeur >= 0)
+        {
+            placements.push_back({i, 0, affiche.noeuds[i].profondeur});
+            profondeurMax = std::max(profondeurMax, affiche.noeuds[i].profondeur);
+        }
+    }
+
+    std::stable_sort(placements.begin(), placements.end(), [&](const Placement& a, const Placement& b)
+    {
+        const int va = affiche.noeuds[a.indice].valeur;
+        const int vb = affiche.noeuds[b.indice].valeur;
+        return va != vb ? va < vb : a.profondeur < b.profondeur;
+    });
+
+    for (std::size_t i = 0; i < placements.size(); i++)
+        placements[i].rang = static_cast<int>(i);
+
+    if (placements.empty())
+        return;
 
     const sf::FloatRect z = zoneDessin();
     const int n = static_cast<int>(placements.size());
@@ -1360,13 +1484,14 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
     for (const auto& p : placements)
     {
         const int valeur = affiche.noeuds[p.indice].valeur;
+        const int cle = affiche.noeuds[p.indice].cle;
         const sf::Vector2f cibleP = cibles[p.indice];
-        ElementAnime& e = animer(valeur, cibleP);
+        ElementAnime& e = animer(cle, cibleP);
 
         e.cercle = true;
         e.taille = {rayon, rayon};
         e.texte = std::to_string(valeur);
-        e.etat = estGlisse(valeur) ? EtatVisuel::Actif : surbrillance.etat(valeur);
+        e.etat = estGlisse(cle) ? EtatVisuel::Actif : surbrillance.etat(cle);
         positions[p.indice] = e.position;
     }
 
@@ -1379,15 +1504,15 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
             if (enfant < 0)
                 continue;
 
-            const EtatVisuel etatParent = surbrillance.etat(parent.valeur);
-            const EtatVisuel etatEnfant = surbrillance.etat(affiche.noeuds[enfant].valeur);
+            const EtatVisuel etatParent = surbrillance.etat(parent.cle);
+            const EtatVisuel etatEnfant = surbrillance.etat(affiche.noeuds[enfant].cle);
             const bool surligne = etatParent != EtatVisuel::Normal && etatEnfant != EtatVisuel::Normal &&
                                   etatParent != EtatVisuel::Attenue && etatEnfant != EtatVisuel::Attenue;
 
             const sf::Vector2f delta = positions[enfant] - positions[p.indice];
             const float epaisseur = std::clamp(4.f - std::hypot(delta.x, delta.y) / 110.f, 1.2f, 3.4f);
 
-            if (estElastique(parent.valeur) || estElastique(affiche.noeuds[enfant].valeur))
+            if (estElastique(parent.cle) || estElastique(affiche.noeuds[enfant].cle))
                 Dessin::ligne(cible, positions[p.indice], positions[enfant], epaisseur, Theme::cyan);
             else if (surligne)
                 Dessin::ligneLueur(cible, positions[p.indice], positions[enfant], 2.5f, couleurEtat(etatEnfant), 0.8f);
@@ -1398,13 +1523,22 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
 
     for (const auto& p : placements)
     {
-        const int valeur = affiche.noeuds[p.indice].valeur;
-        ElementAnime& e = animes[valeur];
+        const int cle = affiche.noeuds[p.indice].cle;
+        ElementAnime& e = animes[cle];
+
+        if (affiche.noeuds[p.indice].profondeur >= 0)
+        {
+            Dessin::cercle(cible, positions[p.indice], rayon + 7.f, sf::Color::Transparent,
+                           Dessin::avecAlpha(Theme::ambre, 0.8f), 1.5f);
+            Dessin::texteCentre(cible, polices.texte, traduction.texte("etiquette.detache"), 11,
+                                {positions[p.indice].x, positions[p.indice].y + rayon + 17.f}, Theme::ambre);
+        }
 
         noeud(cible, positions[p.indice], rayon, apparitionEchelle(e.apparition), 1.f,
-              e.etat, e.texte, taille, valeur);
+              e.etat, e.texte, taille, cle);
+        pointeurs(cible, cle, {positions[p.indice].x - rayon - 5.f, positions[p.indice].y + 4.f}, -1.f);
 
-        auto it = surbrillance.etiquettes.find(valeur);
+        auto it = surbrillance.etiquettes.find(cle);
         if (it != surbrillance.etiquettes.end())
         {
             Dessin::badge(cible, polices.texte, it->second,
@@ -1412,7 +1546,10 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
         }
     }
 
-    const sf::Vector2f racine = positions[0];
+    if (affiche.racine < 0)
+        return;
+
+    const sf::Vector2f racine = positions[affiche.racine];
     Dessin::texteCentre(cible, polices.texte, traduction.texte("etiquette.racine"), 12,
                         {racine.x, racine.y - rayon - 16.f}, Theme::texteSecondaire);
 }
@@ -1424,10 +1561,12 @@ void Visualiseur::dessinerArbre(sf::RenderTarget& cible)
 void Visualiseur::dessinerGraphe(sf::RenderTarget& cible)
 {
     std::map<int, sf::Vector2f> positions;
+    const sf::Vector2f echelle = echelleGraphe();
 
     for (const auto& sommet : affiche.sommets)
     {
-        const sf::Vector2f cibleP = zone.position + limiterAuCanvas({sommet.x, sommet.y});
+        const sf::Vector2f local = limiterAuCanvas({sommet.x, sommet.y});
+        const sf::Vector2f cibleP = zone.position + sf::Vector2f(local.x * echelle.x, local.y * echelle.y);
         const bool lisser = !(sommetEnDeplacement && *sommetEnDeplacement == sommet.id);
         ElementAnime& e = animer(sommet.id, cibleP, lisser);
 
@@ -1506,12 +1645,158 @@ void Visualiseur::dessinerGraphe(sf::RenderTarget& cible)
         ElementAnime& e = animes[sommet.id];
         noeud(cible, positions[sommet.id], RAYON_SOMMET, apparitionEchelle(e.apparition), 1.f,
               surbrillance.etat(sommet.id), std::to_string(sommet.id), 16, sommet.id);
+        pointeurs(cible, sommet.id, {positions[sommet.id].x, positions[sommet.id].y - RAYON_SOMMET - 5.f});
 
         auto it = surbrillance.etiquettes.find(sommet.id);
         if (it != surbrillance.etiquettes.end())
         {
             Dessin::badge(cible, polices.texte, it->second,
                           {positions[sommet.id].x, positions[sommet.id].y + RAYON_SOMMET + 15.f}, Theme::violet);
+        }
+    }
+}
+
+// ==========================================
+// TRACED OPERATIONS
+// ==========================================
+
+void Visualiseur::pointeurs(sf::RenderTarget& cible, int cle, sf::Vector2f bas, float alignement) const
+{
+    auto it = surbrillance.pointeurs.find(cle);
+
+    if (it == surbrillance.pointeurs.end())
+        return;
+
+    float y = bas.y - 9.f;
+
+    for (const std::string& nom : it->second)
+    {
+        const float largeur = Dessin::largeurTexte(polices.code, nom, 12) + 14.f;
+        const float x = bas.x + alignement * largeur / 2.f;
+        const sf::FloatRect rect({x - largeur / 2.f, y - 9.f}, {largeur, 18.f});
+
+        Dessin::rectArrondi(cible, rect, 4.f, Theme::cyan);
+        Dessin::texteCentre(cible, polices.code, nom, 12, {x, y}, Theme::fondBas);
+        y -= 20.f;
+    }
+}
+
+// Nodes keep their place while the links change, so that a link being turned
+// or bypassed is seen for what it is. The order is only tidied up at the end.
+void Visualiseur::dessinerChaine(sf::RenderTarget& cible)
+{
+    const int places = std::max(1, affiche.places);
+    const Disposition d = disposerEnLignes(places, zoneDessin(), 50.f, 28.f, 1.7f, 44.f, 200.f, 74.f, true);
+    const float h = d.taille;
+    const float largeurValeur = h * 1.05f;
+    const float pas = h * 1.7f + 44.f;
+    const unsigned int taille = taillePolice(h * 0.36f, 11, 19);
+    emplacements = d.rects;
+
+    std::map<int, sf::FloatRect> rects;
+    std::map<int, const NoeudListeVue*> noeuds;
+
+    for (const NoeudListeVue& n : affiche.chaine)
+    {
+        const int place = std::clamp(static_cast<int>(n.place), 0, places - 1);
+        sf::FloatRect rect = d.rects[place];
+
+        if (n.nouveau)
+        {
+            // Under the row, below the gap where the node will go.
+            rect.position.x += n.place > static_cast<float>(places) - 0.5f ? pas / 2.f : -pas / 2.f;
+            rect.position.x = std::clamp(rect.position.x, zone.position.x + 16.f,
+                                         zone.position.x + zone.size.x - rect.size.x - 16.f);
+            rect.position.y += h + 52.f;
+
+            if (affiche.places == 0)
+                rect.position = d.rects[0].position;
+        }
+
+        ElementAnime& e = animer(n.cle, rect.position);
+        e.cercle = false;
+        e.taille = rect.size;
+        e.texte = std::to_string(n.valeur);
+        e.etat = surbrillance.etat(n.cle);
+        rects[n.cle] = {e.position, rect.size};
+        noeuds[n.cle] = &n;
+    }
+
+    // A node is linked when the head or another node points to it.
+    std::map<int, bool> relies;
+    relies[affiche.tete] = true;
+    for (const NoeudListeVue& n : affiche.chaine)
+        relies[n.suivant] = true;
+
+    for (const NoeudListeVue& n : affiche.chaine)
+    {
+        const sf::FloatRect& r = rects[n.cle];
+        const EtatVisuel etat = surbrillance.etat(n.cle);
+
+        if (!relies[n.cle])
+        {
+            const sf::FloatRect cadre(r.position - sf::Vector2f(6.f, 6.f), r.size + sf::Vector2f(12.f, 12.f));
+            Dessin::rectArrondi(cible, cadre, 10.f, sf::Color::Transparent, Dessin::avecAlpha(Theme::ambre, 0.8f), 1.5f);
+            Dessin::texteCentre(cible, polices.texte, traduction.texte("etiquette.detache"), 11,
+                                {r.position.x + 24.f, r.position.y + r.size.y + 18.f}, Theme::ambre);
+        }
+
+        boite(cible, r.position, r.size, apparitionEchelle(animes[n.cle].apparition), 1.f, etat, "", taille, n.cle);
+        Dessin::texteCentre(cible, polices.texte, std::to_string(n.valeur), taille,
+                            {r.position.x + largeurValeur / 2.f, r.position.y + h / 2.f},
+                            etat == EtatVisuel::Attenue ? Theme::texteDesactive : Theme::texte);
+        Dessin::ligne(cible, {r.position.x + largeurValeur, r.position.y + 6.f},
+                      {r.position.x + largeurValeur, r.position.y + h - 6.f}, 1.5f,
+                      Dessin::avecAlpha(Theme::elementBordure, 0.8f));
+        pointeurs(cible, n.cle, {r.position.x + r.size.x / 2.f, r.position.y - (relies[n.cle] ? 6.f : 12.f)});
+    }
+
+    // Arrows last: they are the subject of these lessons.
+    for (const NoeudListeVue& n : affiche.chaine)
+    {
+        const sf::FloatRect& r = rects[n.cle];
+        const sf::Vector2f depart(r.position.x + largeurValeur + (r.size.x - largeurValeur) / 2.f, r.position.y + h / 2.f);
+        const sf::Color couleur = surbrillance.etat(n.cle) == EtatVisuel::Actif ? Theme::cyan : Theme::lien;
+        Dessin::cercle(cible, depart, 4.f, Theme::cyan);
+
+        auto it = rects.find(n.suivant);
+
+        if (it == rects.end())
+        {
+            // nullptr: a short line ending on a bar
+            const sf::Vector2f fin(r.position.x + r.size.x + 14.f, depart.y);
+            Dessin::ligne(cible, depart, fin, 2.f, couleur);
+            Dessin::ligne(cible, {fin.x, fin.y - 9.f}, {fin.x, fin.y + 9.f}, 2.5f, couleur);
+            continue;
+        }
+
+        const sf::FloatRect& s = it->second;
+        const bool memeHauteur = std::abs(s.position.y - r.position.y) < 6.f;
+        const float ecart = s.position.x - (r.position.x + r.size.x);
+
+        if (memeHauteur && ecart > 0.f && ecart < 70.f)
+        {
+            Dessin::fleche(cible, depart, {s.position.x - 3.f, depart.y}, 2.f, couleur);
+        }
+        else if (memeHauteur)
+        {
+            // Backwards, or over other nodes: go round underneath.
+            const float creux = 34.f + std::min(40.f, std::abs(s.position.x - r.position.x) * 0.08f);
+            const sf::Vector2f arrivee(s.position.x + s.size.x * 0.4f, s.position.y + h + 4.f);
+            Dessin::courbe(cible, depart, depart + sf::Vector2f(0.f, h / 2.f + creux),
+                           arrivee + sf::Vector2f(0.f, creux), arrivee, 2.f, couleur, true);
+        }
+        else if (s.position.y > r.position.y)
+        {
+            const sf::Vector2f arrivee(s.position.x + s.size.x * 0.4f, s.position.y - 4.f);
+            Dessin::courbe(cible, depart, depart + sf::Vector2f(0.f, 46.f), arrivee - sf::Vector2f(0.f, 34.f), arrivee,
+                           2.f, couleur, true);
+        }
+        else
+        {
+            const sf::Vector2f arrivee(s.position.x + s.size.x * 0.4f, s.position.y + h + 4.f);
+            Dessin::courbe(cible, depart, depart + sf::Vector2f(46.f, 0.f), arrivee + sf::Vector2f(0.f, 40.f), arrivee,
+                           2.f, couleur, true);
         }
     }
 }

@@ -2,6 +2,8 @@
 
 class StructureDonnees
 {
+    friend struct AccesInterne;     // traced operations (pedagogie/) work on the real data
+
 public:
     virtual ~StructureDonnees() = default;
 

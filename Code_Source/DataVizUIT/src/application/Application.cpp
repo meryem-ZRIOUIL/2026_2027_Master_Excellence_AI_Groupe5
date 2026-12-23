@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <string>
 #include <vector>
 
 namespace
@@ -78,6 +79,10 @@ bool Application::chargerPolices()
     if (!ouvrirPolice(policesClair.titre, plex("IBMPlexSans-SemiBold.ttf")))
         policesClair.titre = policesClair.texte;
 
+    if (!ouvrirPolice(policesSombre.code, plex("IBMPlexMono-Regular.ttf")))
+        policesSombre.code = policesSombre.texte;
+
+    policesClair.code = policesSombre.code;
     polices = policesSombre;
 
     return true;
@@ -288,23 +293,12 @@ int Application::capturer(const std::string& dossier)
 
     fenetre.setFramerateLimit(0);
 
-    auto souris = [&](float x, float y)
-    {
-        traiterEvenement(sf::Event::MouseMoved{{static_cast<int>(x), static_cast<int>(y)}});
-    };
-
     auto clic = [&](float x, float y, sf::Mouse::Button bouton)
     {
         const sf::Vector2i p(static_cast<int>(x), static_cast<int>(y));
         traiterEvenement(sf::Event::MouseMoved{p});
         traiterEvenement(sf::Event::MouseButtonPressed{bouton, p});
         traiterEvenement(sf::Event::MouseButtonReleased{bouton, p});
-    };
-
-    auto taper = [&](const std::string& chiffres)
-    {
-        for (char c : chiffres)
-            traiterEvenement(sf::Event::TextEntered{static_cast<char32_t>(c)});
     };
 
     auto touche = [&](sf::Keyboard::Key code)
@@ -318,229 +312,176 @@ int Application::capturer(const std::string& dossier)
         rendre(0.8f);
     };
 
-    // 1. Home page
-    rendre(1.6f);
-    photographier(dossier + "/01_accueil.png");
-
-    souris(500.f, 380.f);
-    rendre(0.6f);
-    photographier(dossier + "/02_accueil_survol.png");
-
-    // 2. Array: random data, right-click an element, insert in the middle (shifting)
-    ouvrirStructure(TypeStructure::Array);
-    controleur->remplirAleatoirement();
-    rendre(1.2f);
-    photographier(dossier + "/03_tableau.png");
-
-    clic(676.f, 374.f, sf::Mouse::Button::Right);      // element 2 (8 elements)
-    rendre(0.4f);
-    photographier(dossier + "/04_menu_element.png");
-
-    clic(740.f, 430.f, sf::Mouse::Button::Left);        // "Insert before..."
-    rendre(0.4f);
-    taper("55");
-    rendre(0.2f);
-    photographier(dossier + "/05_dialogue.png");
-
-    touche(sf::Keyboard::Key::Enter);
-    rendre(1.8f);
-    photographier(dossier + "/06_decalage.png");
-    rendre(6.f);
-
-    // delete element 4 through its menu
-    clic(790.f, 374.f, sf::Mouse::Button::Right);
-    rendre(0.3f);
-    clic(850.f, 536.f, sf::Mouse::Button::Left);
-    rendre(1.6f);
-    photographier(dossier + "/07_suppression.png");
-    rendre(5.f);
-
-    // 3. Sorting animation
-    controleur->lancerAlgorithme(IdAlgorithme::TriRapide, std::nullopt);
-    rendre(3.5f);
-    photographier(dossier + "/08_tri_rapide.png");
-    controleur->terminerAnimation();
-    rendre(0.6f);
-    photographier(dossier + "/09_tri_fini.png");
-
-    controleur->lancerAlgorithme(IdAlgorithme::RechercheDichotomique, 70);
-    rendre(2.5f);
-    photographier(dossier + "/10_dichotomique.png");
-    controleur->terminerAnimation();
-
-    // 4. Linked list, stack, queue
-    ouvrirStructure(TypeStructure::LinkedList);
-    controleur->remplirAleatoirement();
-    rendre(1.2f);
-    controleur->listeInsererPosition(2, 99);
-    rendre(2.2f);
-    photographier(dossier + "/11_liste.png");
-    controleur->terminerAnimation();
-
-    ouvrirStructure(TypeStructure::Stack);
-    controleur->remplirAleatoirement();
-    rendre(1.2f);
-    photographier(dossier + "/12_pile.png");
-
-    ouvrirStructure(TypeStructure::Queue);
-    controleur->remplirAleatoirement();
-    rendre(1.2f);
-    photographier(dossier + "/13_file.png");
-
-    // 5. Tree: insertion path, then a traversal
-    ouvrirStructure(TypeStructure::BinarySearchTree);
-    controleur->remplirAleatoirement();
-    rendre(1.4f);
-    controleur->arbreInserer(50);
-    rendre(2.4f);
-    photographier(dossier + "/14_arbre_insertion.png");
-    controleur->terminerAnimation();
-    controleur->lancerAlgorithme(IdAlgorithme::ArbreLargeur, std::nullopt);
-    rendre(4.f);
-    photographier(dossier + "/15_arbre_parcours.png");
-    controleur->terminerAnimation();
-    rendre(0.5f);
-
-    // 6. Graph: vertex menu, edge creation, algorithms
-    ouvrirStructure(TypeStructure::Graph);
-    controleur->remplirAleatoirement();
-    rendre(1.4f);
-    photographier(dossier + "/16_graphe.png");
-
-    clic(790.f, 163.f, sf::Mouse::Button::Right);       // vertex 1
-    rendre(0.4f);
-    photographier(dossier + "/17_menu_sommet.png");
-
-    clic(850.f, 219.f, sf::Mouse::Button::Left);        // "Create an edge from this vertex"
-    souris(970.f, 480.f);
-    rendre(0.4f);
-    photographier(dossier + "/18_creation_arete.png");
-
-    clic(975.f, 485.f, sf::Mouse::Button::Left);        // vertex 3
-    rendre(0.3f);
-    taper("7");
-    photographier(dossier + "/19_poids.png");
-    touche(sf::Keyboard::Key::Enter);
-    rendre(1.4f);
-    photographier(dossier + "/20_arete_ajoutee.png");
-
-    controleur->lancerAlgorithme(IdAlgorithme::GrapheBFS, 1);
-    rendre(3.f);
-    photographier(dossier + "/21_bfs.png");
-    controleur->terminerAnimation();
-
-    controleur->lancerAlgorithme(IdAlgorithme::GrapheTopologique, std::nullopt);
-    rendre(0.5f);
-    controleur->terminerAnimation();
-    rendre(0.5f);
-    photographier(dossier + "/22_topologique.png");
-    // 7. Language switch
-    traduction.basculer();
-    controleur->redimensionner(fenetre.getSize());
-    rendre(0.5f);
-    photographier(dossier + "/23_anglais.png");
-    traduction.basculer();
-
-    // 8. Drag and drop on every structure, then the light theme
-    auto glisser = [&](int cle, sf::Vector2f prise, sf::Vector2f deplacement, const std::string& nom)
+    auto suivant = [&](int fois)
     {
-        const sf::Vector2f debut = controleur->positionElement(cle) + prise;
-        const sf::Vector2i a(debut);
-        traiterEvenement(sf::Event::MouseMoved{a});
-        traiterEvenement(sf::Event::MouseButtonPressed{sf::Mouse::Button::Left, a});
-
-        for (int i = 1; i <= 20; i++)
-        {
-            const sf::Vector2f p = debut + deplacement * (static_cast<float>(i) / 20.f);
-            souris(p.x, p.y);
-            rendre(0.02f);
-        }
-
-        rendre(0.4f);
-        photographier(dossier + "/" + nom + "_glisse.png");
-        traiterEvenement(sf::Event::MouseButtonReleased{sf::Mouse::Button::Left, sf::Vector2i(debut + deplacement)});
-        rendre(0.08f);
-        photographier(dossier + "/" + nom + "_lache.png");
-        rendre(1.2f);
-        photographier(dossier + "/" + nom + "_fin.png");
+        for (int i = 0; i < fois; i++)
+            touche(sf::Keyboard::Key::Right);
+        rendre(0.9f);
     };
 
-    for (const std::string prefixe : {"sombre_", "clair_"})
+    auto photo = [&](const std::string& nom) { photographier(dossier + "/" + nom + ".png"); };
+    const auto clicGauche = [&](sf::Vector2f p) { clic(p.x, p.y, sf::Mouse::Button::Left); };
+
+    // Steps until the displayed instruction starts with `debut`.
+    auto jusqua = [&](const std::string& debut)
     {
-        if (prefixe == "clair_")
+        for (int i = 0; i < 400 && controleur->getMoteur().estEnCours(); i++)
+        {
+            const auto& programme = controleur->getLecon()->programme;
+            if (programme && programme->instruction.compare(0, debut.size(), debut) == 0)
+                break;
+            touche(sf::Keyboard::Key::Right);
+        }
+        rendre(0.9f);
+    };
+
+    for (const std::string theme : {"sombre_", "clair_"})
+    {
+        if (theme == "clair_")
         {
             demanderEcran(Ecran::Accueil);
-            rendre(1.2f);
-            clic(848.f, static_cast<float>(fenetre.getSize().y) - 38.f, sf::Mouse::Button::Left);   // theme button
-            rendre(0.2f);
-            souris(500.f, 380.f);
-            rendre(0.5f);
-            photographier(dossier + "/clair_accueil.png");
-        }
-        else
-        {
-            demanderEcran(Ecran::Accueil);
-            rendre(1.6f);
-            photographier(dossier + "/sombre_accueil.png");
+            rendre(1.f);
+            clicGauche({848.f, static_cast<float>(fenetre.getSize().y) - 38.f});    // theme button
+            rendre(0.3f);
         }
 
-        clic(300.f, static_cast<float>(fenetre.getSize().y) - 38.f, sf::Mouse::Button::Left);
+        rendre(1.4f);
+        photo(theme + "accueil");
+        clicGauche({180.f, static_cast<float>(fenetre.getSize().y) - 38.f});
         rendre(0.3f);
-        photographier(dossier + "/" + prefixe + "credits.png");
-        clic(5.f, 5.f, sf::Mouse::Button::Left);
-        clic(180.f, static_cast<float>(fenetre.getSize().y) - 38.f, sf::Mouse::Button::Left);
-        rendre(0.3f);
-        photographier(dossier + "/" + prefixe + "guide.png");
-        clic(5.f, 5.f, sf::Mouse::Button::Left);
+        photo(theme + "guide");
+        clicGauche({5.f, 5.f});
 
-        ouvrirStructure(TypeStructure::Array);
-        controleur->remplirAleatoirement();
-        rendre(1.f);
-        glisser(1, {33.f, 33.f}, {330.f, -110.f}, prefixe + "tableau");
-        controleur->lancerAlgorithme(IdAlgorithme::TriRapide, std::nullopt);
-        rendre(3.3f);
-        photographier(dossier + "/" + prefixe + "tri.png");
-        clic(700.f, 480.f, sf::Mouse::Button::Left);
-        clic(700.f, 480.f, sf::Mouse::Button::Right);
-        rendre(0.3f);
-        photographier(dossier + "/" + prefixe + "menu.png");
-        touche(sf::Keyboard::Key::Escape);
-
-        ouvrirStructure(TypeStructure::LinkedList);
-        controleur->remplirAleatoirement();
-        rendre(1.f);
-        glisser(1, {20.f, 20.f}, {390.f, 120.f}, prefixe + "liste");
-
-        ouvrirStructure(TypeStructure::Stack);
-        controleur->remplirAleatoirement();
-        rendre(1.f);
-        glisser(2, {60.f, 20.f}, {260.f, 0.f}, prefixe + "pile_refus");
-        glisser(5, {60.f, 20.f}, {90.f, -50.f}, prefixe + "pile_dedans");
-        glisser(5, {60.f, 20.f}, {220.f, -60.f}, prefixe + "pile");
-
-        ouvrirStructure(TypeStructure::Queue);
-        controleur->remplirAleatoirement();
-        rendre(1.f);
-        glisser(0, {30.f, 30.f}, {-60.f, -130.f}, prefixe + "file");
-
+        // Tree: the insertion lesson, line by line
         ouvrirStructure(TypeStructure::BinarySearchTree);
+        controleur->basculerApprentissage();
         controleur->vider();
-        for (int v : {50, 30, 70, 20, 40, 60, 80})
+        for (int v : {50, 30, 70, 20, 60, 80})
         {
             controleur->arbreInserer(v);
             controleur->terminerAnimation();
         }
+        controleur->basculerApprentissage();
+        rendre(0.8f);
+        photo(theme + "arbre_libre");
+        controleur->arbreInserer(40);
         rendre(1.f);
-        glisser(30, {0.f, 0.f}, {60.f, 170.f}, prefixe + "arbre");
+        photo(theme + "arbre_0_depart");
+        suivant(6);
+        photo(theme + "arbre_1_condition");
+        jusqua("NoeudArbre* nouveau");
+        photo(theme + "arbre_2_non_relie");
+        jusqua("parent->droite = nouveau");
+        photo(theme + "arbre_3_relie");
+        jusqua("jamais");
+        rendre(0.8f);
+        photo(theme + "arbre_4_fin");
+        controleur->arbreSupprimer(50);
+        jusqua("noeud->valeur = succ");
+        photo(theme + "arbre_5_suppression");
+        controleur->lancerAlgorithme(IdAlgorithme::ArbreInfixe, std::nullopt);
+        suivant(24);
+        photo(theme + "arbre_6_pile_appels");
 
+        // List: pointers being changed
+        ouvrirStructure(TypeStructure::LinkedList);
+        controleur->basculerApprentissage();
+        controleur->vider();
+        for (int v : {10, 20, 30, 40, 50})
+        {
+            controleur->listeInsererQueue(v);
+            controleur->terminerAnimation();
+        }
+        controleur->basculerApprentissage();
+        controleur->listeInsererPosition(2, 99);
+        jusqua("nouveau->suivant = courant");
+        photo(theme + "liste_insertion");
+        controleur->lancerAlgorithme(IdAlgorithme::ListeInverser, std::nullopt);
+        suivant(17);
+        photo(theme + "liste_inversion");
+        controleur->listeSupprimer(2);
+        jusqua("precedent->suivant");
+        photo(theme + "liste_suppression");
+        jusqua("jamais");
+        rendre(0.8f);
+        photo(theme + "liste_fin");
+
+        // Array: nested loops, recursion, long listing
+        ouvrirStructure(TypeStructure::Array);
+        controleur->remplirAleatoirement();
+        rendre(0.6f);
+        photo(theme + "tableau_panneau");
+        controleur->lancerAlgorithme(IdAlgorithme::TriInsertion, std::nullopt);
+        suivant(12);
+        photo(theme + "tri_insertion");
+        controleur->lancerAlgorithme(IdAlgorithme::TriFusion, std::nullopt);
+        suivant(60);
+        photo(theme + "tri_fusion");
+
+        // Predictions, answered with the mouse
+        controleur->arrayInserer(3, 77);
+        controleur->fermerLecon();
+        ouvrirStructure(TypeStructure::BinarySearchTree);
+        controleur->basculerPrediction();
+        controleur->arbreInserer(65);
+        for (int i = 0; i < 40 && !controleur->getLecon()->question; i++)
+            touche(sf::Keyboard::Key::Right);
+        rendre(0.6f);
+        photo(theme + "question_condition");
+        const float yReponse = static_cast<float>(fenetre.getSize().y) - 34.f - 58.f - 31.f;
+        clicGauche({555.f, yReponse});      // "True"
+        rendre(0.8f);
+        photo(theme + "reponse");
+        for (int i = 0; i < 60; i++)
+        {
+            const auto& question = controleur->getLecon()->question;
+            if (question && question->type == TypeQuestion::Cible && question->reponseCible)
+                break;
+            if (question && question->type == TypeQuestion::Condition)
+                controleur->repondreCondition(question->reponseBool);
+            else
+                touche(sf::Keyboard::Key::Right);
+        }
+        rendre(0.6f);
+        photo(theme + "question_cible");
+        if (controleur->getLecon()->question)
+            clicGauche(controleur->positionElement(*controleur->getLecon()->question->reponseCible));
+        rendre(0.8f);
+        photo(theme + "reponse_cible");
+        controleur->basculerPrediction();
+
+        // Graph: the picture is scaled to the smaller area
         ouvrirStructure(TypeStructure::Graph);
         controleur->remplirAleatoirement();
         rendre(1.f);
-        glisser(3, {0.f, 0.f}, {120.f, -40.f}, prefixe + "graphe");
+        photo(theme + "graphe");
         controleur->lancerAlgorithme(IdAlgorithme::GrapheDijkstra, 1);
-        rendre(4.f);
-        photographier(dossier + "/" + prefixe + "dijkstra.png");
-        controleur->terminerAnimation();
+        suivant(48);
+        photo(theme + "dijkstra");
+        touche(sf::Keyboard::Key::Escape);
+        rendre(1.f);
+        photo(theme + "graphe_apres");
+
+        ouvrirStructure(TypeStructure::Stack);
+        controleur->remplirAleatoirement();
+        controleur->pileEmpiler(42);
+        suivant(1);
+        photo(theme + "pile");
+
+        // Animation only, in English
+        ouvrirStructure(TypeStructure::Array);
+        controleur->basculerApprentissage();
+        traduction.basculer();
+        controleur->appliquerTheme();
+        controleur->lancerAlgorithme(IdAlgorithme::TriRapide, std::nullopt);
+        rendre(3.f);
+        photo(theme + "anglais_libre");
+        controleur->basculerApprentissage();
+        controleur->arrayInserer(2, 5);
+        suivant(4);
+        photo(theme + "anglais_lecon");
+        traduction.basculer();
+        controleur->appliquerTheme();
     }
 
     return 0;

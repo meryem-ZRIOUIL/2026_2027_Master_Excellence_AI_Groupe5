@@ -1,9 +1,33 @@
 # DataVizUIT – Data Structures & Algorithms Visualizer
 
-DataVizUIT is an educational C++17 / SFML 3 application that shows how data structures and algorithms work, step by step. You manipulate a structure with the mouse or a control panel, and every operation is animated and explained in a sentence.
+DataVizUIT is an execution explorer for data structure code. You run a C++ operation one line at a time and see what each line does: to the variables, to the pointers and to the structure. Then you check that you understood by predicting what comes next.
 
 Interface languages: **French / English**. Themes: **dark (neon) / light (minimalist)**. Both can be switched at any time with the buttons on the home page and in the top bar.
 
+## Learning mode
+
+Every operation and algorithm opens a lesson with four parts that always describe the same instant:
+
+- **Code:** the C++ that is running. The coloured line has *just* been executed, and conditions show whether they were true or false.
+- **Drawing:** the structure after that line. Labels show which element each variable designates. A node that exists in memory but is not linked yet is marked as such.
+- **Variables and call stack:** current values, with the ones that just changed in colour.
+- **Explanation:** what the line did and why, with the actual values.
+
+| Control | Effect |
+|---|---|
+| `→` / `←` | Execute the next line / return to the exact previous state |
+| `Space` | Play or pause |
+| **Detail** | Line by line, or only the key steps |
+| **Predictions** | Before some lines, the application asks a question: is this condition true? which line runs next? where will this pointer go? You answer by clicking the code or the drawing. |
+| `Esc` | Close the lesson |
+
+"Animation only", at the bottom of the left panel, plays operations without the code.
+
+### The code shown is the code that runs
+
+Each lesson executes its own displayed lines, on the real structure, through a few macros (`pedagogie/Traceur.h`). A macro runs a statement and hands its literal text to the tracer, which finds it in the listing. The tests fail if an executed line is not in the listing, if a displayed line never runs, or if the result differs from the independent implementations in `structures/`.
+
+To add a lesson: declare the class with `DECLARER_OPERATION`, write its listing in `source()` and the same code with the macros in `derouler()`, then add it to `GestionnaireAlgorithmes` and to the tests.
 ## Features
 
 ### Home page
@@ -112,7 +136,7 @@ The `assets` folder (fonts) is copied next to the executable by the build.
 ctest --test-dir build --output-on-failure
 ```
 
-`test_algorithmes` checks every animated algorithm (sorts give sorted arrays, searches find the right index, traversal orders, shortest distances, cycle detection...). `test_bubble_sort` is the team's bubble sort test.
+`test_algorithmes` runs every lesson on fixed and random data, compares the results with independent code, and checks that each trace matches its listing. `test_bubble_sort` is the team's bubble sort test.
 
 ### Running from VS Code
 1. Install the extensions **C/C++** and **CMake Tools**.
@@ -139,10 +163,11 @@ Code_Source/DataVizUIT/
 │   ├── application/           Application, Controleur
 │   ├── structures/            Array, LinkedList, Stack, Queue, BinarySearchTree,
 │   │                          Graph (Sommet, Arete), nodes
-│   ├── algorithms/            Algorithme, GestionnaireAlgorithmes, sorting, searching,
-│   │                          list / tree / graph algorithms, BubbleSort
-│   ├── animation/             Instantane, EtapeAnimation, MoteurAnimation, Scenarios
-│   └── visualization/         Visualiseur, Interface, PageAccueil, Traduction, Theme, Dessin
+│   ├── algorithms/            Algorithme, GestionnaireAlgorithmes, Operations* (one file per
+│   │                          structure: code, listing and explanations), BubbleSort
+│   ├── pedagogie/             Traceur, CodeSource, EtatProgramme, Predicteur
+│   ├── animation/             Instantane, EtapeAnimation, MoteurAnimation
+│   └── visualization/         Visualiseur, Interface, PanneauLecon, PageAccueil, Traduction, Theme, Dessin
 │       └── ui/                Bouton, BoutonIcone, ChampTexte, Etiquette, Glissiere,
 │                              MenuContextuel, BoiteDialogue
 ├── tests/
@@ -152,8 +177,8 @@ Code_Source/DataVizUIT/
 How it fits together (follows the design document):
 
 - `Application` opens the window, owns the home page and the `Controleur`.
-- `Controleur` receives every action, changes the active structure, then asks `Scenarios` (everyday operations) or `GestionnaireAlgorithmes` (algorithms) for the animation steps.
-- Each `EtapeAnimation` holds a **snapshot** (`Instantane`) of the structure, what to highlight and an explanation. `MoteurAnimation` plays the steps over time.
+- `Controleur` receives every action, asks `GestionnaireAlgorithmes` to run the operation on the active structure, and runs the lesson (steps, questions, answers).
+- Each `EtapeAnimation` holds a **snapshot** (`Instantane`) of the structure, what to highlight, and the state of the program (`EtatProgramme`: line, variables, call stack, explanation). `MoteurAnimation` plays the steps over time.
 - `Visualiseur` only draws a snapshot (it never changes a structure); elements glide, pop in and fade out.
 - `Interface` is the window chrome (tabs, panel, playback bar, status bar, context menu, pop-up).
 

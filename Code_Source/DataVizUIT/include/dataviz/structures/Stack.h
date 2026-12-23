@@ -5,6 +5,8 @@
 
 class Stack : public StructureDonnees
 {
+    friend struct AccesInterne;     // traced operations (pedagogie/) work on the real data
+
 private:
     std::vector<int> elements;
 

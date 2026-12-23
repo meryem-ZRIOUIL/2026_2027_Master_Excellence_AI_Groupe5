@@ -5,6 +5,8 @@
 
 class Queue : public StructureDonnees
 {
+    friend struct AccesInterne;     // traced operations (pedagogie/) work on the real data
+
 private:
     std::deque<int> elements;
 

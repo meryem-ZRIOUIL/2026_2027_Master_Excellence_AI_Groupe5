@@ -2,6 +2,7 @@
 
 #include "dataviz/algorithms/GestionnaireAlgorithmes.h"
 #include "dataviz/application/TypeStructure.h"
+#include "dataviz/visualization/PanneauLecon.h"
 #include "dataviz/visualization/Polices.h"
 #include "dataviz/visualization/ui/BoiteDialogue.h"
 #include "dataviz/visualization/ui/Bouton.h"
@@ -65,12 +66,15 @@ private:
     std::unique_ptr<Glissiere> glissiereVitesse;
     sf::FloatRect rectProgression;
 
+    std::unique_ptr<PanneauLecon> panneauLecon;     // replaces the operations panel during a lesson
+
     MenuContextuel menu;
     BoiteDialogue dialogue;
 
     void disposerBarreHaut();
     void disposerLecture();
     void focusSuivant();
+    float hautLecture() const;
 
     void ajouterTitre(const std::string& cle);
     void ajouterTexte(const std::string& cle, unsigned int taille, sf::Color couleur);
@@ -99,8 +103,10 @@ public:
 
     void disposer(sf::Vector2f tailleFenetre);
     sf::FloatRect getZoneCanvas() const;
+    sf::FloatRect getZoneCanvasLibre() const;   // without the lesson panels
     sf::Vector2f getTaille() const;
 
+    void nouvelleLecon();       // a lesson has just been opened
     void construirePanneau();
     // Safe to call from a button callback: the rebuild happens after the event.
     void demanderReconstruction();

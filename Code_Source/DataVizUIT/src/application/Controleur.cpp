@@ -86,8 +86,19 @@ void Controleur::information(const std::string& cle, std::vector<std::string> ar
 
 void Controleur::preparerOperation()
 {
+    if (lecon)
+        fermerLecon();
+
     annulerGlisse();
-    moteur.arreter();
+
+    // An interrupted animation leaves one of its pictures on screen, and its
+    // steps will not match the structure any more.
+    if (moteur.estEnCours())
+        visualiseur.afficher(instantaneVivant(), {});
+
+    moteur.chargerEtapes({});
+    etaitEnCours = false;
+
     selection.reset();
     visualiseur.setSelection(std::nullopt);
     visualiseur.definirSurbrillance({});
@@ -103,8 +114,24 @@ void Controleur::appliquerEtape()
 {
     if (const EtapeAnimation* etape = moteur.etapeCourante())
     {
+        // The dragged element may not exist in the new picture.
+        annulerGlisse();
         etape->appliquer(visualiseur);
         message = etape->message;
+
+        if (lecon)
+        {
+            lecon->programme = etape->programme;
+            lecon->retour.reset();
+        }
+
+        // The run is over: back to the real structure, keeping the highlights.
+        if (!moteur.estEnCours() && etape->programme)
+        {
+            const Instantane vivant = instantaneVivant();
+            const Surbrillance traduite = traduireCles(etape->surbrillance, etape->etat, vivant);
+            visualiseur.afficher(vivant, traduite);
+        }
     }
 }
 
@@ -123,7 +150,13 @@ void Controleur::jouer(std::vector<EtapeAnimation> etapes, const std::string& cl
 void Controleur::afficherDirect(const Surbrillance& surbrillance, const std::string& cle,
                                 std::vector<std::string> arguments, TypeMessage type)
 {
-    jouer(Scenarios::unique(TypeEtape::Visiter, instantaneVivant(), surbrillance, cle, std::move(arguments), type));
+    EtapeAnimation etape;
+    etape.type = TypeEtape::Visiter;
+    etape.etat = instantaneVivant();
+    etape.surbrillance = surbrillance;
+    etape.message = {cle, std::move(arguments), type};
+    etape.poids = 1.4f;
+    jouer({etape});
 }
 
 int Controleur::aleatoire(int minimum, int maximum)
@@ -138,6 +171,9 @@ void Controleur::setSurAccueil(std::function<void()> action)
 
 void Controleur::retourAccueil()
 {
+    if (lecon)
+        fermerLecon();
+
     moteur.arreter();
 
     if (surAccueil)
@@ -154,7 +190,7 @@ void Controleur::ouvrir(TypeStructure type)
 void Controleur::redimensionner(sf::Vector2u taille)
 {
     interface.disposer(sf::Vector2f(taille));
-    visualiseur.setZone(interface.getZoneCanvas());
+    visualiseur.setZone(interface.getZoneCanvas(), interface.getZoneCanvasLibre().size);
 }
 
 void Controleur::appliquerTheme()
@@ -166,6 +202,10 @@ void Controleur::appliquerTheme()
 void Controleur::mettreAJour(float dt)
 {
     temps += dt;
+
+    // While playing, a question may be asked just before the next step.
+    if (moteur.vaAvancer(dt))
+        poserQuestion();
 
     const bool changement = moteur.mettreAJour(dt);
 
@@ -197,6 +237,9 @@ void Controleur::selectionnerStructure(TypeStructure type)
 {
     if (type == typeActif)
         return;
+
+    if (lecon)
+        fermerLecon();
 
     moteur.arreter();
     moteur.chargerEtapes({});
@@ -272,12 +315,23 @@ void Controleur::champManquant(const std::string& cleChamp)
 
 void Controleur::basculerLecture()
 {
+    if (lecon && lecon->question)
+        return;
+
     if (moteur.estEnCours())
     {
         moteur.basculerPause();
     }
     else if (moteur.aDesEtapes())
     {
+        // Replay
+        if (lecon)
+        {
+            predicteur.recommencer();
+            lecon->justes = lecon->posees = 0;
+            interface.nouvelleLecon();
+        }
+
         moteur.demarrer();
         etaitEnCours = true;
         appliquerEtape();
@@ -287,6 +341,16 @@ void Controleur::basculerLecture()
 void Controleur::etapeSuivante()
 {
     if (!moteur.aDesEtapes())
+        return;
+
+    // Asking for the next step instead of answering gives the answer.
+    if (lecon && lecon->question)
+    {
+        passerQuestion();
+        return;
+    }
+
+    if (poserQuestion())
         return;
 
     moteur.etapeSuivante();
@@ -299,6 +363,9 @@ void Controleur::etapePrecedente()
     if (!moteur.aDesEtapes())
         return;
 
+    if (lecon)
+        lecon->question.reset();
+
     moteur.etapePrecedente();
     etaitEnCours = moteur.estEnCours();
     appliquerEtape();
@@ -308,6 +375,9 @@ void Controleur::terminerAnimation()
 {
     if (!moteur.estEnCours())
         return;
+
+    if (lecon)
+        lecon->question.reset();
 
     moteur.terminer();
     etaitEnCours = false;
@@ -404,25 +474,24 @@ void Controleur::remplirAleatoirement()
 
 bool Controleur::lancerAlgorithme(IdAlgorithme id, std::optional<int> parametre)
 {
-    preparerOperation();
+    // Read before preparerOperation() clears the selection.
+    if (GestionnaireAlgorithmes::aBesoinParametre(id) && !parametre && typeActif == TypeStructure::Graph)
+        parametre = selection;
 
-    int valeur = 0;
-
-    if (GestionnaireAlgorithmes::aBesoinParametre(id))
+    if (GestionnaireAlgorithmes::aBesoinParametre(id) && !parametre)
     {
-        if (!parametre && typeActif == TypeStructure::Graph)
-            parametre = selection;
-
-        if (!parametre)
-        {
-            champManquant(typeActif == TypeStructure::Graph ? "champ.source" : "champ.valeur");
-            return false;
-        }
-
-        valeur = *parametre;
+        champManquant(typeActif == TypeStructure::Graph ? "champ.source" : "champ.valeur");
+        return false;
     }
 
-    ResultatAlgorithme resultat = gestionnaire.executer(id, *structureActive, valeur);
+    return lancer(id, parametre.value_or(0));
+}
+
+bool Controleur::lancer(IdAlgorithme id, int a, int b)
+{
+    preparerOperation();
+
+    ResultatAlgorithme resultat = gestionnaire.executer(id, *structureActive, a, b);
 
     if (!resultat.ok)
     {
@@ -430,8 +499,183 @@ bool Controleur::lancerAlgorithme(IdAlgorithme id, std::optional<int> parametre)
         return false;
     }
 
+    // Reading a line, its effect and its explanation takes longer than
+    // watching a box move.
+    for (EtapeAnimation& etape : resultat.etapes)
+        etape.poids = apprentissage ? 4.5f : 1.1f;
+
+    moteur.setSeulementMajeures(!apprentissage || detailOperations);
+
+    if (apprentissage)
+    {
+        lecon = EtatLecon{};
+        lecon->cleNom = resultat.cleNom;
+        lecon->code = std::move(resultat.code);
+        predicteur.recommencer();
+        visualiseur.setLecon(true);
+        interface.nouvelleLecon();
+        redimensionner(sf::Vector2u(interface.getTaille()));
+    }
+
     jouer(std::move(resultat.etapes), resultat.cleNom);
+
+    // The student sets the pace; Play is one key away.
+    if (apprentissage)
+        moteur.mettreEnPause();
+
     return true;
+}
+
+// ==========================================
+// LEARNING
+// ==========================================
+
+const std::optional<EtatLecon>& Controleur::getLecon() const
+{
+    return lecon;
+}
+
+bool Controleur::estEnApprentissage() const
+{
+    return apprentissage;
+}
+
+bool Controleur::estEnPrediction() const
+{
+    return prediction;
+}
+
+bool Controleur::estEnDetailOperations() const
+{
+    return detailOperations;
+}
+
+void Controleur::basculerApprentissage()
+{
+    apprentissage = !apprentissage;
+    information(apprentissage ? "msg.modeApprentissage" : "msg.modeLibre");
+}
+
+void Controleur::basculerPrediction()
+{
+    prediction = !prediction;
+
+    if (lecon && !prediction)
+        lecon->question.reset();
+
+    redimensionner(sf::Vector2u(interface.getTaille()));
+}
+
+void Controleur::basculerDetail()
+{
+    detailOperations = !detailOperations;
+    moteur.setSeulementMajeures(detailOperations);
+
+    if (lecon)
+        lecon->question.reset();
+
+    redimensionner(sf::Vector2u(interface.getTaille()));
+}
+
+void Controleur::fermerLecon()
+{
+    lecon.reset();
+    moteur.arreter();
+    moteur.chargerEtapes({});
+    etaitEnCours = false;
+    cleAlgorithme.clear();
+    visualiseur.setLecon(false);
+    visualiseur.afficher(instantaneVivant(), {});
+    redimensionner(sf::Vector2u(interface.getTaille()));
+    interface.demanderReconstruction();
+    information("msg.pret");
+}
+
+// Returns true when a question is now waiting for an answer.
+bool Controleur::poserQuestion()
+{
+    if (!lecon || !prediction || lecon->question || !moteur.estEnCours())
+        return false;
+
+    const EtapeAnimation* courante = moteur.etapeCourante();
+    const EtapeAnimation* suivante = moteur.etapeAVenir();
+
+    if (!courante || !suivante)
+        return false;
+
+    std::optional<Question> question = predicteur.proposer(*courante, *suivante);
+
+    // "Which line runs next?" has no fair answer when lines are skipped.
+    if (!question || (detailOperations && question->type == TypeQuestion::LigneSuivante))
+        return false;
+
+    lectureAvantQuestion = !moteur.estEnPause();
+    moteur.mettreEnPause();
+    lecon->question = question;
+    lecon->retour.reset();
+    return true;
+}
+
+// Shows the step the question was about, with the verdict.
+void Controleur::conclureQuestion(bool juste)
+{
+    const Question question = *lecon->question;
+    lecon->question.reset();
+    predicteur.noter(question, juste && question.essais == 0);
+
+    moteur.etapeSuivante();
+    etaitEnCours = moteur.estEnCours();
+    appliquerEtape();
+
+    lecon->justes = predicteur.getJustes();
+    lecon->posees = predicteur.getPosees();
+    lecon->retourPositif = juste;
+    lecon->retour = juste ? TexteBilingue{"Exact !", "Correct!", {}}
+                          : TexteBilingue{"La réponse :", "The answer:", {}};
+
+    if (lectureAvantQuestion)
+        moteur.reprendre();
+}
+
+void Controleur::refuserReponse()
+{
+    // Two mistakes: showing what happens teaches more than a third guess.
+    if (++lecon->question->essais >= 2)
+        conclureQuestion(false);
+}
+
+void Controleur::passerQuestion()
+{
+    if (lecon && lecon->question)
+        conclureQuestion(false);
+}
+
+void Controleur::repondreCondition(bool reponse)
+{
+    if (lecon && lecon->question && lecon->question->type == TypeQuestion::Condition)
+        conclureQuestion(reponse == lecon->question->reponseBool);
+}
+
+void Controleur::repondreLigne(int ligne)
+{
+    if (!lecon || !lecon->question || lecon->question->type != TypeQuestion::LigneSuivante)
+        return;
+
+    if (ligne == lecon->question->reponseLigne)
+        conclureQuestion(true);
+    else
+        refuserReponse();
+}
+
+void Controleur::repondreCible(std::optional<int> cle)
+{
+    if (!lecon || !lecon->question || lecon->question->type != TypeQuestion::Cible)
+        return;
+
+    if (cle == lecon->question->reponseCible)
+        conclureQuestion(true);
+    else
+        refuserReponse();
 }
 
 // ==========================================
@@ -440,93 +684,49 @@ bool Controleur::lancerAlgorithme(IdAlgorithme id, std::optional<int> parametre)
 
 bool Controleur::arrayInserer(std::optional<int> indice, int valeur)
 {
-    preparerOperation();
-    auto& tableau = structure<Array>();
+    const int taille = structureActive->getTaille();
+    const int position = indice.value_or(taille);
 
-    if (tableau.getTaille() >= LIMITE_TABLEAU)
+    if (taille >= LIMITE_TABLEAU)
     {
         erreur("err.plein", {s(LIMITE_TABLEAU)});
         return false;
     }
 
-    const int position = indice.value_or(tableau.getTaille());
-
-    if (position < 0 || position > tableau.getTaille())
+    if (position < 0 || position > taille)
     {
-        erreur("err.indice", {s(position), s(tableau.getTaille())});
+        erreur("err.indice", {s(position), s(taille)});
         return false;
     }
 
-    const std::vector<int> avant = tableau.getElements();
-    tableau.inserer(position, valeur);
-
-    jouer(Scenarios::insererLineaire(TypeStructure::Array, avant, position, valeur, false, true,
-                                     "msg.arrayInsere", {s(valeur), s(position)}));
-    return true;
+    return lancer(IdAlgorithme::TableauInserer, position, valeur);
 }
 
 bool Controleur::arraySupprimer(int indice)
 {
-    preparerOperation();
-    auto& tableau = structure<Array>();
-
-    if (tableau.estVide())
+    if (!structureActive->estVide() && (indice < 0 || indice >= structureActive->getTaille()))
     {
-        erreur("err.structureVide");
+        erreur("err.indice", {s(indice), s(structureActive->getTaille() - 1)});
         return false;
     }
 
-    if (indice < 0 || indice >= tableau.getTaille())
-    {
-        erreur("err.indice", {s(indice), s(tableau.getTaille() - 1)});
-        return false;
-    }
-
-    const std::vector<int> avant = tableau.getElements();
-    const int valeur = avant[indice];
-    tableau.supprimer(indice);
-
-    jouer(Scenarios::supprimerLineaire(TypeStructure::Array, avant, indice, false, true,
-                                       "msg.arraySupprime", {s(valeur), s(indice)}));
-    return true;
+    return lancer(IdAlgorithme::TableauSupprimer, indice);
 }
 
 bool Controleur::arrayRechercher(int valeur)
 {
-    preparerOperation();
-    auto& tableau = structure<Array>();
-
-    if (tableau.estVide())
-    {
-        erreur("err.structureVide");
-        return false;
-    }
-
-    jouer(Scenarios::rechercherLineaire(TypeStructure::Array, tableau.getElements(), valeur));
-    return tableau.rechercher(valeur) != -1;
+    return lancer(IdAlgorithme::RechercheLineaire, valeur);
 }
 
 bool Controleur::arrayLire(int indice)
 {
-    preparerOperation();
-    auto& tableau = structure<Array>();
-
-    if (tableau.estVide())
+    if (!structureActive->estVide() && (indice < 0 || indice >= structureActive->getTaille()))
     {
-        erreur("err.structureVide");
+        erreur("err.indice", {s(indice), s(structureActive->getTaille() - 1)});
         return false;
     }
 
-    if (indice < 0 || indice >= tableau.getTaille())
-    {
-        erreur("err.indice", {s(indice), s(tableau.getTaille() - 1)});
-        return false;
-    }
-
-    Surbrillance surbrillance;
-    surbrillance.elements[indice] = EtatVisuel::Trouve;
-    afficherDirect(surbrillance, "msg.arrayLu", {s(indice), s(tableau.obtenir(indice))}, TypeMessage::Succes);
-    return true;
+    return lancer(IdAlgorithme::TableauLire, indice);
 }
 
 // ==========================================
@@ -540,79 +740,48 @@ bool Controleur::listeInsererTete(int valeur)
 
 bool Controleur::listeInsererQueue(int valeur)
 {
-    return listeInsererPosition(structure<LinkedList>().getTaille(), valeur);
-}
-
-bool Controleur::listeInsererPosition(int position, int valeur)
-{
-    preparerOperation();
-    auto& liste = structure<LinkedList>();
-
-    if (liste.getTaille() >= LIMITE_LISTE)
+    if (structureActive->getTaille() >= LIMITE_LISTE)
     {
         erreur("err.plein", {s(LIMITE_LISTE)});
         return false;
     }
 
-    if (position < 0 || position > liste.getTaille())
+    return lancer(IdAlgorithme::ListeInsererQueue, 0, valeur);
+}
+
+bool Controleur::listeInsererPosition(int position, int valeur)
+{
+    const int taille = structureActive->getTaille();
+
+    if (taille >= LIMITE_LISTE)
     {
-        erreur("err.position", {s(position), s(liste.getTaille())});
+        erreur("err.plein", {s(LIMITE_LISTE)});
         return false;
     }
 
-    Instantane avant = instantaneVivant();
-    liste.insererPosition(position, valeur);
+    if (position < 0 || position > taille)
+    {
+        erreur("err.position", {s(position), s(taille)});
+        return false;
+    }
 
-    const char* cle = position == 0 ? "msg.listeTete"
-                    : position == liste.getTaille() - 1 ? "msg.listeQueue" : "msg.listePosition";
-    Scenarios::Arguments arguments = {s(valeur)};
-    if (std::string(cle) == "msg.listePosition")
-        arguments.push_back(s(position));
-
-    jouer(Scenarios::insererLineaire(TypeStructure::LinkedList, avant.valeurs, position, valeur, true, false,
-                                     cle, arguments));
-    return true;
+    return lancer(IdAlgorithme::ListeInserer, position, valeur);
 }
 
 bool Controleur::listeSupprimer(int position)
 {
-    preparerOperation();
-    auto& liste = structure<LinkedList>();
-
-    if (liste.estVide())
+    if (!structureActive->estVide() && (position < 0 || position >= structureActive->getTaille()))
     {
-        erreur("err.structureVide");
+        erreur("err.position", {s(position), s(structureActive->getTaille() - 1)});
         return false;
     }
 
-    if (position < 0 || position >= liste.getTaille())
-    {
-        erreur("err.position", {s(position), s(liste.getTaille() - 1)});
-        return false;
-    }
-
-    const Instantane avant = instantaneVivant();
-    const int valeur = avant.valeurs[position];
-    liste.supprimer(position);
-
-    jouer(Scenarios::supprimerLineaire(TypeStructure::LinkedList, avant.valeurs, position, true, false,
-                                       "msg.listeSupprime", {s(valeur), s(position)}));
-    return true;
+    return lancer(IdAlgorithme::ListeSupprimer, position);
 }
 
 bool Controleur::listeRechercher(int valeur)
 {
-    preparerOperation();
-    auto& liste = structure<LinkedList>();
-
-    if (liste.estVide())
-    {
-        erreur("err.structureVide");
-        return false;
-    }
-
-    jouer(Scenarios::rechercherLineaire(TypeStructure::LinkedList, instantaneVivant().valeurs, valeur));
-    return liste.rechercher(valeur) != -1;
+    return lancer(IdAlgorithme::RechercheLineaire, valeur);
 }
 
 // ==========================================
@@ -621,58 +790,23 @@ bool Controleur::listeRechercher(int valeur)
 
 bool Controleur::pileEmpiler(int valeur)
 {
-    preparerOperation();
-    auto& pile = structure<Stack>();
-
-    if (pile.getTaille() >= LIMITE_PILE)
+    if (structureActive->getTaille() >= LIMITE_PILE)
     {
         erreur("err.plein", {s(LIMITE_PILE)});
         return false;
     }
 
-    const std::vector<int> avant = pile.getElements();
-    pile.push(valeur);
-
-    jouer(Scenarios::insererLineaire(TypeStructure::Stack, avant, static_cast<int>(avant.size()), valeur,
-                                     false, false, "msg.empile", {s(valeur)}));
-    return true;
+    return lancer(IdAlgorithme::PileEmpiler, valeur);
 }
 
 bool Controleur::pileDepiler()
 {
-    preparerOperation();
-    auto& pile = structure<Stack>();
-
-    if (pile.estVide())
-    {
-        erreur("err.structureVide");
-        return false;
-    }
-
-    const std::vector<int> avant = pile.getElements();
-    const int valeur = pile.peek();
-    pile.pop();
-
-    jouer(Scenarios::supprimerLineaire(TypeStructure::Stack, avant, static_cast<int>(avant.size()) - 1,
-                                       false, false, "msg.depile", {s(valeur)}));
-    return true;
+    return lancer(IdAlgorithme::PileDepiler);
 }
 
 bool Controleur::pileSommet()
 {
-    preparerOperation();
-    auto& pile = structure<Stack>();
-
-    if (pile.estVide())
-    {
-        erreur("err.structureVide");
-        return false;
-    }
-
-    Surbrillance surbrillance;
-    surbrillance.elements[pile.getTaille() - 1] = EtatVisuel::Trouve;
-    afficherDirect(surbrillance, "msg.sommetPile", {s(pile.peek())}, TypeMessage::Succes);
-    return true;
+    return lancer(IdAlgorithme::PileSommet);
 }
 
 // ==========================================
@@ -681,57 +815,23 @@ bool Controleur::pileSommet()
 
 bool Controleur::fileEnfiler(int valeur)
 {
-    preparerOperation();
-    auto& file = structure<Queue>();
-
-    if (file.getTaille() >= LIMITE_FILE)
+    if (structureActive->getTaille() >= LIMITE_FILE)
     {
         erreur("err.plein", {s(LIMITE_FILE)});
         return false;
     }
 
-    const std::vector<int> avant(file.getElements().begin(), file.getElements().end());
-    file.enqueue(valeur);
-
-    jouer(Scenarios::insererLineaire(TypeStructure::Queue, avant, static_cast<int>(avant.size()), valeur,
-                                     false, false, "msg.enfile", {s(valeur)}));
-    return true;
+    return lancer(IdAlgorithme::FileEnfiler, valeur);
 }
 
 bool Controleur::fileDefiler()
 {
-    preparerOperation();
-    auto& file = structure<Queue>();
-
-    if (file.estVide())
-    {
-        erreur("err.structureVide");
-        return false;
-    }
-
-    const std::vector<int> avant(file.getElements().begin(), file.getElements().end());
-    const int valeur = file.front();
-    file.dequeue();
-
-    jouer(Scenarios::supprimerLineaire(TypeStructure::Queue, avant, 0, false, false, "msg.defile", {s(valeur)}));
-    return true;
+    return lancer(IdAlgorithme::FileDefiler);
 }
 
 bool Controleur::filePremier()
 {
-    preparerOperation();
-    auto& file = structure<Queue>();
-
-    if (file.estVide())
-    {
-        erreur("err.structureVide");
-        return false;
-    }
-
-    Surbrillance surbrillance;
-    surbrillance.elements[0] = EtatVisuel::Trouve;
-    afficherDirect(surbrillance, "msg.premier", {s(file.front())}, TypeMessage::Succes);
-    return true;
+    return lancer(IdAlgorithme::FilePremier);
 }
 
 // ==========================================
@@ -740,61 +840,23 @@ bool Controleur::filePremier()
 
 bool Controleur::arbreInserer(int valeur)
 {
-    preparerOperation();
-    auto& arbre = structure<BinarySearchTree>();
-
-    if (arbre.rechercher(valeur))
-    {
-        Surbrillance surbrillance;
-        surbrillance.elements[valeur] = EtatVisuel::Trouve;
-        afficherDirect(surbrillance, "err.arbreDoublon", {s(valeur)}, TypeMessage::Erreur);
-        return false;
-    }
-
-    if (arbre.getTaille() >= LIMITE_ARBRE)
+    if (structureActive->getTaille() >= LIMITE_ARBRE)
     {
         erreur("err.plein", {s(LIMITE_ARBRE)});
         return false;
     }
 
-    const Instantane avant = instantaneVivant();
-    arbre.inserer(valeur);
-
-    jouer(Scenarios::arbreInserer(avant, instantaneVivant(), valeur));
-    return true;
+    return lancer(IdAlgorithme::ArbreInserer, valeur);
 }
 
 bool Controleur::arbreSupprimer(int valeur)
 {
-    preparerOperation();
-    auto& arbre = structure<BinarySearchTree>();
-
-    if (!arbre.rechercher(valeur))
-    {
-        erreur("err.arbreAbsent", {s(valeur)});
-        return false;
-    }
-
-    const Instantane avant = instantaneVivant();
-    arbre.supprimer(valeur);
-
-    jouer(Scenarios::arbreSupprimer(avant, instantaneVivant(), valeur));
-    return true;
+    return lancer(IdAlgorithme::ArbreSupprimer, valeur);
 }
 
 bool Controleur::arbreRechercher(int valeur)
 {
-    preparerOperation();
-    auto& arbre = structure<BinarySearchTree>();
-
-    if (arbre.estVide())
-    {
-        erreur("err.structureVide");
-        return false;
-    }
-
-    jouer(Scenarios::arbreRechercher(instantaneVivant(), valeur));
-    return arbre.rechercher(valeur);
+    return lancer(IdAlgorithme::ArbreRechercher, valeur);
 }
 
 // ==========================================
@@ -814,7 +876,7 @@ int Controleur::plusPetitIdLibre() const
 
 sf::Vector2f Controleur::positionLibre(const Graph& graphe) const
 {
-    const sf::Vector2f taille = visualiseur.getZone().size;
+    const sf::Vector2f taille = visualiseur.getTailleReference();
     const sf::Vector2f centre(taille.x / 2.f, taille.y / 2.f + 4.f);
     const float rayonMax = std::max(60.f, std::min(taille.x - 160.f, taille.y - 200.f) / 2.f);
     const float distanceMin = Visualiseur::RAYON_SOMMET * 3.f;
@@ -966,6 +1028,9 @@ bool Controleur::grapheSupprimerArete(int source, int destination)
 
 void Controleur::grapheDisposerEnCercle()
 {
+    if (lecon)
+        fermerLecon();
+
     auto& graphe = structure<Graph>();
 
     std::vector<int> ids;
@@ -974,7 +1039,7 @@ void Controleur::grapheDisposerEnCercle()
 
     std::sort(ids.begin(), ids.end());
 
-    const sf::Vector2f taille = visualiseur.getZone().size;
+    const sf::Vector2f taille = visualiseur.getTailleReference();
     const sf::Vector2f centre(taille.x / 2.f, taille.y / 2.f + 4.f);
     const float rayon = std::max(60.f, std::min(taille.x - 160.f, taille.y - 200.f) / 2.f);
     const std::size_t n = ids.size();
@@ -1302,9 +1367,22 @@ void Controleur::gererSourisCanvas(const sf::Event& evenement)
 
         // The picture on screen is an animation frame: finish it first so the
         // click lands on what is really there.
+        if (moteur.estEnCours() && !lecon)
+            terminerAnimation();
+
+        if (!moteur.estEnCours())
+            visualiseur.afficherVivant(instantaneVivant());
+
+        if (!visualiseur.estAJour())
+            return;
+
         if (moteur.estEnCours())
         {
-            terminerAnimation();
+            if (lecon->question && lecon->question->type == TypeQuestion::Cible)
+            {
+                if (const std::optional<int> element = visualiseur.elementA(point))
+                    repondreCible(element);
+            }
             return;
         }
 
@@ -1404,10 +1482,17 @@ void Controleur::gererClavier(const sf::Event& evenement)
         case sf::Keyboard::Key::Right:     etapeSuivante(); break;
         case sf::Keyboard::Key::Left:      etapePrecedente(); break;
         case sf::Keyboard::Key::Delete:
-        case sf::Keyboard::Key::Backspace: supprimerSelection(); break;
+        case sf::Keyboard::Key::Backspace:
+            if (!moteur.estEnCours())
+                supprimerSelection();
+            break;
 
         case sf::Keyboard::Key::Escape:
-            if (sourceNouvelleArete)
+            if (lecon)
+            {
+                fermerLecon();
+            }
+            else if (sourceNouvelleArete)
             {
                 sourceNouvelleArete.reset();
                 visualiseur.setApercuArete(std::nullopt, {});

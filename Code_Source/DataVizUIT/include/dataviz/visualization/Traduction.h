@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dataviz/application/Message.h"
+
 #include <SFML/System/String.hpp>
 
 #include <string>
@@ -18,6 +20,8 @@ class Traduction
 private:
     Langue langue = Langue::Francais;
 
+    sf::String remplacer(std::string texte, const std::vector<std::string>& arguments) const;
+
 public:
     Langue getLangue() const;
     void setLangue(Langue nouvelleLangue);
@@ -29,6 +33,10 @@ public:
     // Replaces {0}, {1}, ... with the arguments. An argument starting with
     // '@' is itself a key and is translated.
     sf::String formater(const std::string& cle, const std::vector<std::string>& arguments) const;
+
+    // Text of a message or explanation, in the current language.
+    sf::String formater(const TexteBilingue& texte) const;
+    sf::String formater(const Message& message) const;
 
     static sf::String depuisUtf8(const std::string& texte);
 };

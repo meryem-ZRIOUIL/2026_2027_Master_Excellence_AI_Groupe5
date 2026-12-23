@@ -2,11 +2,12 @@
 
 #include "dataviz/algorithms/GestionnaireAlgorithmes.h"
 #include "dataviz/animation/MoteurAnimation.h"
-#include "dataviz/animation/Scenarios.h"
 #include "dataviz/application/Message.h"
 #include "dataviz/application/TypeStructure.h"
+#include "dataviz/pedagogie/Predicteur.h"
 #include "dataviz/structures/StructureDonnees.h"
 #include "dataviz/visualization/Interface.h"
+#include "dataviz/visualization/PanneauLecon.h"
 #include "dataviz/visualization/Polices.h"
 #include "dataviz/visualization/Traduction.h"
 #include "dataviz/visualization/Visualiseur.h"
@@ -25,8 +26,9 @@
 class Graph;
 
 // Receives the user's actions (panel buttons, mouse, menus, keyboard),
-// applies them to the active structure, builds the matching animation
-// and hands it to the animation engine.
+// runs the matching operation on the active structure, and hands its steps to
+// the animation engine. In learning mode it also runs the lesson: code,
+// variables, explanations and prediction questions.
 class Controleur
 {
 public:
@@ -47,6 +49,15 @@ private:
 
     MoteurAnimation moteur;
     GestionnaireAlgorithmes gestionnaire;
+
+    // Learning
+    bool apprentissage = true;
+    bool prediction = false;
+    bool detailOperations = false;      // step by operation instead of by line
+    std::optional<EtatLecon> lecon;     // set while the lesson panels are open
+    Predicteur predicteur;
+    bool lectureAvantQuestion = false;
+
     Visualiseur visualiseur;
     Interface interface;
 
@@ -81,7 +92,11 @@ private:
     void information(const std::string& cle, std::vector<std::string> arguments = {});
 
     void preparerOperation();
+    bool lancer(IdAlgorithme id, int a = 0, int b = 0);     // runs a traced operation
     void jouer(std::vector<EtapeAnimation> etapes, const std::string& cleNomAlgorithme = "");
+    bool poserQuestion();
+    void conclureQuestion(bool juste);
+    void refuserReponse();
     void appliquerEtape();
     Instantane instantaneVivant() const;
     void afficherDirect(const Surbrillance& surbrillance, const std::string& cle,
@@ -135,6 +150,20 @@ public:
     const StructureDonnees& getStructureActive() const;
     Traduction& getTraduction();
     sf::Vector2f positionElement(int cle) const;    // on screen: box corner or circle centre
+
+    // Learning
+    const std::optional<EtatLecon>& getLecon() const;
+    bool estEnApprentissage() const;
+    bool estEnPrediction() const;
+    bool estEnDetailOperations() const;
+    void basculerApprentissage();
+    void basculerPrediction();
+    void basculerDetail();
+    void fermerLecon();
+    void passerQuestion();
+    void repondreCondition(bool reponse);
+    void repondreLigne(int ligne);
+    void repondreCible(std::optional<int> cle);     // nullopt: nullptr
 
     // Playback
     void basculerLecture();

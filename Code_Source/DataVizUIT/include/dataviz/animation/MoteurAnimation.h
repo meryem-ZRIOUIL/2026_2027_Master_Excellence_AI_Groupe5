@@ -18,7 +18,11 @@ private:
     float vitesse = 1.5f;
     float ecoule = 0.f;         // time spent on the current step
 
+    bool seulementMajeures = false;     // skip the steps that are not major
+
     float dureeCourante() const;
+    int indiceSuivant() const;          // -1 when there is none
+    int indicePrecedent() const;
 
 public:
     static constexpr float VITESSE_MIN = 0.25f;
@@ -34,6 +38,14 @@ public:
     void arreter();      // stops playing, the display goes back to the live structure
     void terminer();     // jumps to the last step, then stops
     void reglerVitesse(float nouvelleVitesse);
+    void setSeulementMajeures(bool valeur);
+    bool getSeulementMajeures() const;
+
+    // Step that will come next, or nullptr on the last one.
+    const EtapeAnimation* etapeAVenir() const;
+    // True when the current step has been shown long enough: the next
+    // update will move on.
+    bool vaAvancer(float dt) const;
 
     // Advances time. Returns true when the current step changed.
     bool mettreAJour(float dt);
