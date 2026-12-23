@@ -140,6 +140,14 @@ ResultatAlgorithme GestionnaireAlgorithmes::executer(IdAlgorithme id, StructureD
     if (structure.estVide() && !accepteVide)
         return refuser("err.structureVide");
 
+    const bool insertion = id == IdAlgorithme::TableauInserer || id == IdAlgorithme::ListeInserer;
+    const bool positionnee = insertion || id == IdAlgorithme::TableauSupprimer || id == IdAlgorithme::TableauLire ||
+                             id == IdAlgorithme::ListeSupprimer;
+    const int derniere = insertion ? structure.getTaille() : structure.getTaille() - 1;
+
+    if (positionnee && (a < 0 || a > derniere))
+        return refuser("err.position", {std::to_string(a), std::to_string(derniere)});
+
     if (const auto* graphe = dynamic_cast<const Graph*>(&structure))
     {
         if (aBesoinParametre(id) && !graphe->contientSommet(a))

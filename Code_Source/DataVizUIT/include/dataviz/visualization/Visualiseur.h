@@ -48,6 +48,9 @@ public:
     void setSelection(std::optional<int> cle);
     void setSommetEnDeplacement(std::optional<int> id);
     void setApercuArete(std::optional<int> sourceId, sf::Vector2f sourisEcran);
+    // False between a change of picture and the next frame: the clickable areas
+    // still describe the previous picture.
+    bool estAJour() const;
     std::optional<int> elementA(sf::Vector2f pointEcran) const;
     std::optional<std::pair<int, int>> areteA(sf::Vector2f pointEcran) const;
     sf::Vector2f positionEcranSommet(int id) const;
@@ -125,6 +128,7 @@ private:
     bool lecon = false;
 
     Instantane affiche;
+    bool dessine = false;       // is `affiche` really on screen yet?
     Surbrillance surbrillance;
 
     std::map<int, ElementAnime> animes;

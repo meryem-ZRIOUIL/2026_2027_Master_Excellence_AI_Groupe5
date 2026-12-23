@@ -90,7 +90,15 @@ void Controleur::preparerOperation()
         fermerLecon();
 
     annulerGlisse();
-    moteur.arreter();
+
+    // An interrupted animation leaves one of its pictures on screen, and its
+    // steps will not match the structure any more.
+    if (moteur.estEnCours())
+        visualiseur.afficher(instantaneVivant(), {});
+
+    moteur.chargerEtapes({});
+    etaitEnCours = false;
+
     selection.reset();
     visualiseur.setSelection(std::nullopt);
     visualiseur.definirSurbrillance({});
@@ -106,6 +114,8 @@ void Controleur::appliquerEtape()
 {
     if (const EtapeAnimation* etape = moteur.etapeCourante())
     {
+        // The dragged element may not exist in the new picture.
+        annulerGlisse();
         etape->appliquer(visualiseur);
         message = etape->message;
 
@@ -1357,11 +1367,18 @@ void Controleur::gererSourisCanvas(const sf::Event& evenement)
 
         // The picture on screen is an animation frame: finish it first so the
         // click lands on what is really there.
+        if (moteur.estEnCours() && !lecon)
+            terminerAnimation();
+
+        if (!moteur.estEnCours())
+            visualiseur.afficherVivant(instantaneVivant());
+
+        if (!visualiseur.estAJour())
+            return;
+
         if (moteur.estEnCours())
         {
-            if (!lecon)
-                terminerAnimation();
-            else if (lecon->question && lecon->question->type == TypeQuestion::Cible)
+            if (lecon->question && lecon->question->type == TypeQuestion::Cible)
             {
                 if (const std::optional<int> element = visualiseur.elementA(point))
                     repondreCible(element);

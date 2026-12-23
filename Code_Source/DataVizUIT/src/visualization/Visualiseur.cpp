@@ -328,6 +328,9 @@ void Visualiseur::ajouterFantome(const ElementAnime& element)
 // find where each one went so its box travels there instead of being relabelled.
 void Visualiseur::changerAffiche(const Instantane& instantane)
 {
+    if (!(instantane == affiche))
+        dessine = false;
+
     const bool lineaire = instantane.type != TypeStructure::BinarySearchTree && instantane.type != TypeStructure::Graph;
     const bool arbre = instantane.type == TypeStructure::BinarySearchTree;
 
@@ -637,6 +640,11 @@ void Visualiseur::attache(sf::RenderTarget& cible, const sf::FloatRect& slot, sf
 // MOUSE QUERIES
 // ==========================================
 
+bool Visualiseur::estAJour() const
+{
+    return dessine;
+}
+
 std::optional<int> Visualiseur::elementA(sf::Vector2f point) const
 {
     for (auto it = zones.rbegin(); it != zones.rend(); ++it)
@@ -711,6 +719,7 @@ void Visualiseur::dessiner(sf::RenderTarget& cible)
 {
     zones.clear();
     segments.clear();
+    dessine = true;
 
     for (auto& [cle, element] : animes)
         element.vu = false;
