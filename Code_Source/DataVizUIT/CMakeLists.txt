@@ -50,15 +50,18 @@ add_library(dataviz_core STATIC
 
     src/animation/Instantane.cpp
     src/animation/MoteurAnimation.cpp
-    src/animation/Scenarios.cpp
+
+    src/pedagogie/CodeSource.cpp
+    src/pedagogie/Traceur.cpp
+    src/pedagogie/Predicteur.cpp
 
     src/algorithms/Algorithme.cpp
     src/algorithms/BubbleSort.cpp
     src/algorithms/EtapeExecution.cpp
-    src/algorithms/AlgorithmesTri.cpp
-    src/algorithms/AlgorithmesRecherche.cpp
-    src/algorithms/AlgorithmesArbre.cpp
-    src/algorithms/AlgorithmesGraphe.cpp
+    src/algorithms/OperationsTableau.cpp
+    src/algorithms/OperationsLineaires.cpp
+    src/algorithms/OperationsArbre.cpp
+    src/algorithms/OperationsGraphe.cpp
     src/algorithms/GestionnaireAlgorithmes.cpp
 )
 
@@ -80,6 +83,7 @@ add_executable(DataVizUIT
     src/visualization/Traduction.cpp
     src/visualization/Visualiseur.cpp
     src/visualization/Interface.cpp
+    src/visualization/PanneauLecon.cpp
     src/visualization/PageAccueil.cpp
     src/visualization/ui/Bouton.cpp
     src/visualization/ui/BoutonIcone.cpp

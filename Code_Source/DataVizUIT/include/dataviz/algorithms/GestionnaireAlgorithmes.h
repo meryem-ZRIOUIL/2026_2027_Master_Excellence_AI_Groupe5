@@ -1,7 +1,6 @@
 #pragma once
 
 #include "dataviz/algorithms/Algorithme.h"
-#include "dataviz/application/TypeStructure.h"
 #include "dataviz/structures/StructureDonnees.h"
 
 #include <memory>
@@ -10,19 +9,35 @@
 
 enum class IdAlgorithme
 {
-    // Array: sorting
+    // Array
+    TableauInserer,         // a = position, b = value
+    TableauSupprimer,       // a = position
+    TableauLire,            // a = position
     TriBulles,
     TriSelection,
     TriInsertion,
     TriFusion,
     TriRapide,
-    // Array / LinkedList: searching
-    RechercheLineaire,
-    RechercheDichotomique,
+    RechercheLineaire,      // a = value (array or list)
+    RechercheDichotomique,  // a = value
     // LinkedList
+    ListeInserer,           // a = position, b = value
+    ListeInsererQueue,      // b = value
+    ListeSupprimer,         // a = position
     ListeMilieu,
     ListeInverser,
+    // Stack
+    PileEmpiler,            // a = value
+    PileDepiler,
+    PileSommet,
+    // Queue
+    FileEnfiler,            // a = value
+    FileDefiler,
+    FilePremier,
     // BinarySearchTree
+    ArbreInserer,           // a = value
+    ArbreSupprimer,         // a = value
+    ArbreRechercher,        // a = value
     ArbrePrefixe,
     ArbreInfixe,
     ArbreSuffixe,
@@ -31,7 +46,7 @@ enum class IdAlgorithme
     ArbreMaximum,
     ArbreHauteur,
     // Graph
-    GrapheBFS,
+    GrapheBFS,              // a = start vertex
     GrapheDFS,
     GrapheDijkstra,
     GrapheTopologique
@@ -41,21 +56,25 @@ struct ResultatAlgorithme
 {
     bool ok = false;
     Message erreur;                         // set when ok is false
-    std::string cleNom;                     // translation key of the algorithm name
+    std::string cleNom;                     // translation key of the name
+    CodeSource code;                        // listing shown to the student
     std::vector<EtapeAnimation> etapes;
 };
 
-// Picks the algorithm that matches the active structure, runs it and hands
-// back its animation steps.
+// Picks the operation that matches the active structure, runs it on the real
+// data and hands back its listing and its steps.
 class GestionnaireAlgorithmes
 {
 private:
     std::unique_ptr<Algorithme> algorithmeCourant;
 
-public:
-    static TypeStructure structureAttendue(IdAlgorithme id);
-    static bool aBesoinParametre(IdAlgorithme id);     // start vertex or searched value
+    static std::unique_ptr<Algorithme> creer(IdAlgorithme id, StructureDonnees& structure, int a, int b);
 
-    // `parametre` is the searched value or the start vertex.
-    ResultatAlgorithme executer(IdAlgorithme id, StructureDonnees& structure, int parametre = 0);
+public:
+    // True when the user must give a value or a start vertex.
+    static bool aBesoinParametre(IdAlgorithme id);
+
+    ResultatAlgorithme executer(IdAlgorithme id, StructureDonnees& structure, int a = 0, int b = 0);
+
+    const Algorithme* getCourant() const;
 };

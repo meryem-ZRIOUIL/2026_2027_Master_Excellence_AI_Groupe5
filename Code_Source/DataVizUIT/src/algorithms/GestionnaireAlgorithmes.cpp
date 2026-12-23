@@ -1,47 +1,9 @@
 #include "dataviz/algorithms/GestionnaireAlgorithmes.h"
 
-#include "dataviz/algorithms/AlgorithmesArbre.h"
-#include "dataviz/algorithms/AlgorithmesGraphe.h"
-#include "dataviz/algorithms/AlgorithmesRecherche.h"
-#include "dataviz/algorithms/AlgorithmesTri.h"
-
-TypeStructure GestionnaireAlgorithmes::structureAttendue(IdAlgorithme id)
-{
-    switch (id)
-    {
-        case IdAlgorithme::TriBulles:
-        case IdAlgorithme::TriSelection:
-        case IdAlgorithme::TriInsertion:
-        case IdAlgorithme::TriFusion:
-        case IdAlgorithme::TriRapide:
-        case IdAlgorithme::RechercheDichotomique:
-            return TypeStructure::Array;
-
-        case IdAlgorithme::RechercheLineaire:   // also works on a list; the caller picks
-            return TypeStructure::Array;
-
-        case IdAlgorithme::ListeMilieu:
-        case IdAlgorithme::ListeInverser:
-            return TypeStructure::LinkedList;
-
-        case IdAlgorithme::ArbrePrefixe:
-        case IdAlgorithme::ArbreInfixe:
-        case IdAlgorithme::ArbreSuffixe:
-        case IdAlgorithme::ArbreLargeur:
-        case IdAlgorithme::ArbreMinimum:
-        case IdAlgorithme::ArbreMaximum:
-        case IdAlgorithme::ArbreHauteur:
-            return TypeStructure::BinarySearchTree;
-
-        case IdAlgorithme::GrapheBFS:
-        case IdAlgorithme::GrapheDFS:
-        case IdAlgorithme::GrapheDijkstra:
-        case IdAlgorithme::GrapheTopologique:
-            return TypeStructure::Graph;
-    }
-
-    return TypeStructure::Array;
-}
+#include "dataviz/algorithms/OperationsArbre.h"
+#include "dataviz/algorithms/OperationsGraphe.h"
+#include "dataviz/algorithms/OperationsLineaires.h"
+#include "dataviz/algorithms/OperationsTableau.h"
 
 bool GestionnaireAlgorithmes::aBesoinParametre(IdAlgorithme id)
 {
@@ -58,118 +20,137 @@ bool GestionnaireAlgorithmes::aBesoinParametre(IdAlgorithme id)
     }
 }
 
-ResultatAlgorithme GestionnaireAlgorithmes::executer(IdAlgorithme id, StructureDonnees& structure, int parametre)
+std::unique_ptr<Algorithme> GestionnaireAlgorithmes::creer(IdAlgorithme id, StructureDonnees& structure, int a, int b)
+{
+    if (auto* tableau = dynamic_cast<Array*>(&structure))
+    {
+        switch (id)
+        {
+            case IdAlgorithme::TableauInserer:        return std::make_unique<TableauInserer>(*tableau, a, b);
+            case IdAlgorithme::TableauSupprimer:      return std::make_unique<TableauSupprimer>(*tableau, a);
+            case IdAlgorithme::TableauLire:           return std::make_unique<TableauLire>(*tableau, a);
+            case IdAlgorithme::RechercheLineaire:     return std::make_unique<TableauRechercher>(*tableau, a);
+            case IdAlgorithme::RechercheDichotomique: return std::make_unique<RechercheDichotomique>(*tableau, a);
+            case IdAlgorithme::TriBulles:             return std::make_unique<TriBulles>(*tableau);
+            case IdAlgorithme::TriSelection:          return std::make_unique<TriSelection>(*tableau);
+            case IdAlgorithme::TriInsertion:          return std::make_unique<TriInsertion>(*tableau);
+            case IdAlgorithme::TriFusion:             return std::make_unique<TriFusion>(*tableau);
+            case IdAlgorithme::TriRapide:             return std::make_unique<TriRapide>(*tableau);
+            default:                                  return nullptr;
+        }
+    }
+
+    if (auto* liste = dynamic_cast<LinkedList*>(&structure))
+    {
+        switch (id)
+        {
+            case IdAlgorithme::ListeInserer:
+                if (a == 0)
+                    return std::make_unique<ListeInsererDebut>(*liste, b);
+                if (a == liste->getTaille())
+                    return std::make_unique<ListeInsererFin>(*liste, b);
+                return std::make_unique<ListeInsererPosition>(*liste, a, b);
+
+            case IdAlgorithme::ListeInsererQueue: return std::make_unique<ListeInsererFin>(*liste, b);
+            case IdAlgorithme::ListeSupprimer:    return std::make_unique<ListeSupprimer>(*liste, a);
+            case IdAlgorithme::RechercheLineaire: return std::make_unique<ListeRechercher>(*liste, a);
+            case IdAlgorithme::ListeMilieu:       return std::make_unique<ListeMilieu>(*liste);
+            case IdAlgorithme::ListeInverser:     return std::make_unique<ListeInverser>(*liste);
+            default:                              return nullptr;
+        }
+    }
+
+    if (auto* pile = dynamic_cast<Stack*>(&structure))
+    {
+        switch (id)
+        {
+            case IdAlgorithme::PileEmpiler: return std::make_unique<PileEmpiler>(*pile, a);
+            case IdAlgorithme::PileDepiler: return std::make_unique<PileDepiler>(*pile);
+            case IdAlgorithme::PileSommet:  return std::make_unique<PileSommet>(*pile);
+            default:                        return nullptr;
+        }
+    }
+
+    if (auto* file = dynamic_cast<Queue*>(&structure))
+    {
+        switch (id)
+        {
+            case IdAlgorithme::FileEnfiler: return std::make_unique<FileEnfiler>(*file, a);
+            case IdAlgorithme::FileDefiler: return std::make_unique<FileDefiler>(*file);
+            case IdAlgorithme::FilePremier: return std::make_unique<FilePremier>(*file);
+            default:                        return nullptr;
+        }
+    }
+
+    if (auto* arbre = dynamic_cast<BinarySearchTree*>(&structure))
+    {
+        switch (id)
+        {
+            case IdAlgorithme::ArbreInserer:    return std::make_unique<ArbreInserer>(*arbre, a);
+            case IdAlgorithme::ArbreSupprimer:  return std::make_unique<ArbreSupprimer>(*arbre, a);
+            case IdAlgorithme::ArbreRechercher: return std::make_unique<ArbreRechercher>(*arbre, a);
+            case IdAlgorithme::ArbrePrefixe:    return std::make_unique<ArbreParcours>(*arbre, OrdreParcours::Prefixe);
+            case IdAlgorithme::ArbreInfixe:     return std::make_unique<ArbreParcours>(*arbre, OrdreParcours::Infixe);
+            case IdAlgorithme::ArbreSuffixe:    return std::make_unique<ArbreParcours>(*arbre, OrdreParcours::Suffixe);
+            case IdAlgorithme::ArbreLargeur:    return std::make_unique<ArbreLargeur>(*arbre);
+            case IdAlgorithme::ArbreMinimum:    return std::make_unique<ArbreMinimum>(*arbre);
+            case IdAlgorithme::ArbreMaximum:    return std::make_unique<ArbreMaximum>(*arbre);
+            case IdAlgorithme::ArbreHauteur:    return std::make_unique<ArbreHauteur>(*arbre);
+            default:                            return nullptr;
+        }
+    }
+
+    if (auto* graphe = dynamic_cast<Graph*>(&structure))
+    {
+        switch (id)
+        {
+            case IdAlgorithme::GrapheBFS:         return std::make_unique<GrapheBFS>(*graphe, a);
+            case IdAlgorithme::GrapheDFS:         return std::make_unique<GrapheDFS>(*graphe, a);
+            case IdAlgorithme::GrapheDijkstra:    return std::make_unique<GrapheDijkstra>(*graphe, a);
+            case IdAlgorithme::GrapheTopologique: return std::make_unique<GrapheTriTopologique>(*graphe);
+            default:                              return nullptr;
+        }
+    }
+
+    return nullptr;
+}
+
+ResultatAlgorithme GestionnaireAlgorithmes::executer(IdAlgorithme id, StructureDonnees& structure, int a, int b)
 {
     ResultatAlgorithme resultat;
 
     auto refuser = [&](const std::string& cle, std::vector<std::string> arguments = {})
     {
-        resultat.ok = false;
         resultat.erreur = {cle, std::move(arguments), TypeMessage::Erreur};
         return resultat;
     };
 
-    auto* tableau = dynamic_cast<Array*>(&structure);
-    auto* liste = dynamic_cast<LinkedList*>(&structure);
-    auto* arbre = dynamic_cast<BinarySearchTree*>(&structure);
-    auto* graphe = dynamic_cast<Graph*>(&structure);
+    algorithmeCourant = creer(id, structure, a, b);
 
-    algorithmeCourant.reset();
+    if (!algorithmeCourant)
+        return refuser("err.incompatible");
 
-    if (structure.estVide())
+    // Insertions work on an empty structure, and popping an empty stack or
+    // queue is a case worth seeing: the code handles it itself.
+    const bool accepteVide = id == IdAlgorithme::TableauInserer || id == IdAlgorithme::ListeInserer ||
+                             id == IdAlgorithme::ListeInsererQueue || id == IdAlgorithme::PileEmpiler || id == IdAlgorithme::FileEnfiler ||
+                             id == IdAlgorithme::ArbreInserer || id == IdAlgorithme::PileDepiler ||
+                             id == IdAlgorithme::FileDefiler;
+
+    if (structure.estVide() && !accepteVide)
         return refuser("err.structureVide");
 
-    switch (id)
+    if (const auto* graphe = dynamic_cast<const Graph*>(&structure))
     {
-        case IdAlgorithme::TriBulles:
-            if (!tableau) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<TriBullesAnime>(*tableau);
-            break;
-        case IdAlgorithme::TriSelection:
-            if (!tableau) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<SelectionSort>(*tableau);
-            break;
-        case IdAlgorithme::TriInsertion:
-            if (!tableau) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<InsertionSort>(*tableau);
-            break;
-        case IdAlgorithme::TriFusion:
-            if (!tableau) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<MergeSort>(*tableau);
-            break;
-        case IdAlgorithme::TriRapide:
-            if (!tableau) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<QuickSort>(*tableau);
-            break;
+        if (aBesoinParametre(id) && !graphe->contientSommet(a))
+            return refuser("err.sommetAbsent", {std::to_string(a)});
+    }
 
-        case IdAlgorithme::RechercheLineaire:
-            if (tableau)
-                algorithmeCourant = std::make_unique<RechercheLineaire>(*tableau, parametre);
-            else if (liste)
-                algorithmeCourant = std::make_unique<RechercheLineaire>(*liste, parametre);
-            else
-                return refuser("err.incompatible");
-            break;
-        case IdAlgorithme::RechercheDichotomique:
-            if (!tableau) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<RechercheDichotomique>(*tableau, parametre);
-            break;
-
-        case IdAlgorithme::ListeMilieu:
-            if (!liste) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<MilieuListe>(*liste);
-            break;
-        case IdAlgorithme::ListeInverser:
-            if (!liste) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<InverserListe>(*liste);
-            break;
-
-        case IdAlgorithme::ArbrePrefixe:
-            if (!arbre) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<ParcoursArbre>(*arbre, OrdreParcours::Prefixe);
-            break;
-        case IdAlgorithme::ArbreInfixe:
-            if (!arbre) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<ParcoursArbre>(*arbre, OrdreParcours::Infixe);
-            break;
-        case IdAlgorithme::ArbreSuffixe:
-            if (!arbre) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<ParcoursArbre>(*arbre, OrdreParcours::Suffixe);
-            break;
-        case IdAlgorithme::ArbreLargeur:
-            if (!arbre) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<ParcoursArbre>(*arbre, OrdreParcours::Largeur);
-            break;
-        case IdAlgorithme::ArbreMinimum:
-            if (!arbre) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<ExtremeArbre>(*arbre, true);
-            break;
-        case IdAlgorithme::ArbreMaximum:
-            if (!arbre) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<ExtremeArbre>(*arbre, false);
-            break;
-        case IdAlgorithme::ArbreHauteur:
-            if (!arbre) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<HauteurArbre>(*arbre);
-            break;
-
-        case IdAlgorithme::GrapheBFS:
-        case IdAlgorithme::GrapheDFS:
-        case IdAlgorithme::GrapheDijkstra:
-            if (!graphe) return refuser("err.incompatible");
-            if (!graphe->contientSommet(parametre)) return refuser("err.sommetAbsent", {std::to_string(parametre)});
-
-            if (id == IdAlgorithme::GrapheBFS)
-                algorithmeCourant = std::make_unique<ParcoursLargeur>(*graphe, parametre);
-            else if (id == IdAlgorithme::GrapheDFS)
-                algorithmeCourant = std::make_unique<ParcoursProfondeur>(*graphe, parametre);
-            else
-                algorithmeCourant = std::make_unique<PlusCourtChemin>(*graphe, parametre);
-            break;
-        case IdAlgorithme::GrapheTopologique:
-            if (!graphe) return refuser("err.incompatible");
-            algorithmeCourant = std::make_unique<TriTopologique>(*graphe);
-            break;
+    // The recursive deletion expects a value that exists.
+    if (const auto* arbre = dynamic_cast<const BinarySearchTree*>(&structure))
+    {
+        if (id == IdAlgorithme::ArbreSupprimer && !arbre->rechercher(a))
+            return refuser("err.arbreAbsent", {std::to_string(a)});
     }
 
     algorithmeCourant->executer();
@@ -179,6 +160,12 @@ ResultatAlgorithme GestionnaireAlgorithmes::executer(IdAlgorithme id, StructureD
 
     resultat.ok = true;
     resultat.cleNom = algorithmeCourant->cleNom();
+    resultat.code = algorithmeCourant->getCode();
     resultat.etapes = algorithmeCourant->prendreEtapes();
     return resultat;
+}
+
+const Algorithme* GestionnaireAlgorithmes::getCourant() const
+{
+    return algorithmeCourant.get();
 }

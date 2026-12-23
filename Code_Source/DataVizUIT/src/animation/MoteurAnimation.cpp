@@ -10,6 +10,49 @@ float MoteurAnimation::dureeCourante() const
     return DUREE_BASE * etapes[courante].poids / vitesse;
 }
 
+int MoteurAnimation::indiceSuivant() const
+{
+    for (int i = courante + 1; i < getTotal(); i++)
+    {
+        if (!seulementMajeures || !etapes[i].programme || etapes[i].programme->majeure)
+            return i;
+    }
+
+    return -1;
+}
+
+int MoteurAnimation::indicePrecedent() const
+{
+    for (int i = (courante < 0 ? getTotal() : courante) - 1; i >= 0; i--)
+    {
+        if (!seulementMajeures || !etapes[i].programme || etapes[i].programme->majeure)
+            return i;
+    }
+
+    return 0;
+}
+
+void MoteurAnimation::setSeulementMajeures(bool valeur)
+{
+    seulementMajeures = valeur;
+}
+
+bool MoteurAnimation::getSeulementMajeures() const
+{
+    return seulementMajeures;
+}
+
+const EtapeAnimation* MoteurAnimation::etapeAVenir() const
+{
+    const int suivant = indiceSuivant();
+    return suivant < 0 ? nullptr : &etapes[suivant];
+}
+
+bool MoteurAnimation::vaAvancer(float dt) const
+{
+    return enCours && !enPause && !etapes.empty() && ecoule + dt >= dureeCourante();
+}
+
 void MoteurAnimation::chargerEtapes(std::vector<EtapeAnimation> nouvellesEtapes)
 {
     etapes = std::move(nouvellesEtapes);
@@ -55,7 +98,9 @@ bool MoteurAnimation::etapeSuivante()
 
     ecoule = 0.f;
 
-    if (courante + 1 >= getTotal())
+    const int suivant = indiceSuivant();
+
+    if (suivant < 0)
     {
         courante = getTotal() - 1;
         enCours = false;
@@ -63,7 +108,7 @@ bool MoteurAnimation::etapeSuivante()
         return true;
     }
 
-    courante++;
+    courante = suivant;
     enCours = true;
     enPause = true;
     return true;
@@ -75,7 +120,7 @@ bool MoteurAnimation::etapePrecedente()
         return false;
 
     ecoule = 0.f;
-    courante = std::max(0, (courante < 0 ? getTotal() : courante) - 1);
+    courante = std::max(0, indicePrecedent());
     enCours = true;
     enPause = true;
     return true;
@@ -117,14 +162,16 @@ bool MoteurAnimation::mettreAJour(float dt)
     {
         ecoule -= dureeCourante();
 
-        if (courante + 1 >= getTotal())
+        const int suivant = indiceSuivant();
+
+        if (suivant < 0)
         {
             enCours = false;
             ecoule = 0.f;
             return change;
         }
 
-        courante++;
+        courante = suivant;
         change = true;
     }
 

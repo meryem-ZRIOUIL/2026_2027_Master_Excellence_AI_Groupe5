@@ -64,8 +64,8 @@ namespace
                          "Drag an array or list element to another place. Pull out the top of the stack or the front of the queue to remove it."}},
             {"guide.3", {"Graphe : glissez les sommets, double-clic sur le fond pour ajouter un sommet, clic droit sur un sommet pour créer une arête.",
                          "Graph: drag vertices, double-click the background to add a vertex, right-click a vertex to create an edge."}},
-            {"guide.4", {"Lancez un algorithme depuis le panneau de gauche : l'animation montre chaque étape avec une explication.",
-                         "Start an algorithm from the left panel: the animation shows each step with an explanation."}},
+            {"guide.8", {"Chaque opération ouvre une leçon : le code C++ exécuté, ses variables et une explication, ligne par ligne. Activez les prédictions pour deviner la suite.",
+                         "Every operation opens a lesson: the C++ code that runs, its variables and an explanation, line by line. Turn predictions on to guess what comes next."}},
             {"guide.5", {"Barre de lecture : pause, pas à pas, vitesse. Raccourcis : Espace, flèche gauche et droite.",
                          "Playback bar: pause, step by step, speed. Shortcuts: Space, left and right arrows."}},
             {"guide.6", {"Le bouton Langue (en haut à droite) bascule entre le français et l'anglais à tout moment.",
@@ -170,7 +170,7 @@ namespace
             {"algo.hauteur.o", {"O(n)", "O(n)"}},
             {"algo.bfs.o", {"O(V + E)", "O(V + E)"}},
             {"algo.dfs.o", {"O(V + E)", "O(V + E)"}},
-            {"algo.dijkstra.o", {"O((V + E) log V)", "O((V + E) log V)"}},
+            {"algo.dijkstra.o", {"O(V² + E)", "O(V² + E)"}},
             {"algo.topologique.o", {"O(V + E)", "O(V + E)"}},
 
             // ---------- Canvas ----------
@@ -193,6 +193,73 @@ namespace
             {"etiquette.debut", {"DÉBUT", "FRONT"}},
             {"etiquette.fin", {"FIN", "REAR"}},
             {"etiquette.racine", {"racine", "root"}},
+
+            // ---------- Lessons ----------
+            {"etiquette.detache", {"non relié", "not linked"}},
+            {"section.mode", {"MODE", "MODE"}},
+            {"mode.apprentissage", {"Apprentissage", "Learning"}},
+            {"mode.libre", {"Animation seule", "Animation only"}},
+            {"msg.modeApprentissage", {"Mode apprentissage : chaque opération montre son code, ligne par ligne.",
+                                       "Learning mode: every operation shows its code, line by line."}},
+            {"msg.modeLibre", {"Animation seule : les opérations sont jouées sans le code.",
+                               "Animation only: operations are played without the code."}},
+
+            {"lecon.fermer", {"Fermer", "Close"}},
+            {"lecon.detail.instructions", {"Détail : ligne par ligne", "Detail: line by line"}},
+            {"lecon.detail.operations", {"Détail : étapes clés", "Detail: key steps"}},
+            {"lecon.prediction.oui", {"Prédictions : oui", "Predictions: on"}},
+            {"lecon.prediction.non", {"Prédictions : non", "Predictions: off"}},
+            {"lecon.variables", {"VARIABLES", "VARIABLES"}},
+            {"lecon.libere", {"mémoire libérée", "freed memory"}},
+            {"lecon.pile", {"PILE D'APPELS", "CALL STACK"}},
+            {"lecon.badgeVrai", {"vrai", "true"}},
+            {"lecon.badgeFaux", {"faux", "false"}},
+            {"lecon.vrai", {"Vraie", "True"}},
+            {"lecon.faux", {"Fausse", "False"}},
+            {"lecon.nul", {"nullptr", "nullptr"}},
+            {"lecon.passer", {"Voir la réponse", "Show the answer"}},
+            {"lecon.reessayer", {"Pas tout à fait. Regardez les variables et réessayez.",
+                                 "Not quite. Look at the variables and try again."}},
+            {"lecon.score", {"Prédictions justes : {0} / {1}", "Correct predictions: {0} / {1}"}},
+            {"lecon.question.condition", {"La condition « {0} » sera-t-elle vraie ou fausse ?",
+                                          "Will the condition \"{0}\" be true or false?"}},
+            {"lecon.question.ligne", {"Quelle ligne va s'exécuter maintenant ? Cliquez-la dans le code.",
+                                      "Which line will run now? Click it in the code."}},
+            {"lecon.question.cible", {"Quel élément « {0} » va-t-il désigner ? Cliquez-le dans le dessin.",
+                                      "Which element will \"{0}\" designate? Click it in the drawing."}},
+            {"lecon.aide", {"La ligne en couleur vient d'être exécutée.  Flèches : avancer, reculer.  Espace : lecture.  Échap : fermer.",
+                            "The coloured line has just run.  Arrows: forward, back.  Space: play.  Esc: close."}},
+
+            {"op.inserer", {"Insertion", "Insertion"}},
+            {"op.insererTete", {"Insertion en tête", "Insert at head"}},
+            {"op.insererQueue", {"Insertion en queue", "Insert at tail"}},
+            {"op.insererPosition", {"Insertion", "Insertion"}},
+            {"op.supprimer", {"Suppression", "Deletion"}},
+            {"op.rechercher", {"Recherche", "Search"}},
+            {"op.lire", {"Lecture", "Read"}},
+            {"op.empiler", {"Empiler", "Push"}},
+            {"op.depiler", {"Dépiler", "Pop"}},
+            {"op.sommetPile", {"Sommet", "Peek"}},
+            {"op.enfiler", {"Enfiler", "Enqueue"}},
+            {"op.defiler", {"Défiler", "Dequeue"}},
+            {"op.premier", {"Premier", "Front"}},
+            {"op.arbreInserer", {"Insertion", "Insertion"}},
+            {"op.arbreSupprimer", {"Suppression", "Deletion"}},
+            {"op.arbreInserer.o", {"O(h)", "O(h)"}},
+            {"op.arbreSupprimer.o", {"O(h)", "O(h)"}},
+            {"op.inserer.o", {"O(n)", "O(n)"}},
+            {"op.insererTete.o", {"O(1)", "O(1)"}},
+            {"op.insererQueue.o", {"O(n)", "O(n)"}},
+            {"op.insererPosition.o", {"O(n)", "O(n)"}},
+            {"op.supprimer.o", {"O(n)", "O(n)"}},
+            {"op.rechercher.o", {"O(h)", "O(h)"}},
+            {"op.lire.o", {"O(1)", "O(1)"}},
+            {"op.empiler.o", {"O(1)", "O(1)"}},
+            {"op.depiler.o", {"O(1)", "O(1)"}},
+            {"op.sommetPile.o", {"O(1)", "O(1)"}},
+            {"op.enfiler.o", {"O(1)", "O(1)"}},
+            {"op.defiler.o", {"O(1)", "O(1)"}},
+            {"op.premier.o", {"O(1)", "O(1)"}},
 
             // ---------- Playback ----------
             {"lecture.vitesse", {"VITESSE", "SPEED"}},
@@ -259,7 +326,6 @@ namespace
                              "Binary search needs a sorted array: sort it first."}},
             {"err.pileSommetSeulement", {"On ne peut dépiler que le sommet de la pile.", "Only the top of the stack can be popped."}},
             {"err.fileDebutSeulement", {"On ne peut défiler que le premier élément de la file.", "Only the front of the queue can be dequeued."}},
-            {"err.arbreDoublon", {"La valeur {0} existe déjà dans l'arbre.", "Value {0} is already in the tree."}},
             {"err.arbreAbsent", {"La valeur {0} n'est pas dans l'arbre.", "Value {0} is not in the tree."}},
             {"err.sommetExiste", {"Le sommet {0} existe déjà.", "Vertex {0} already exists."}},
             {"err.sommetAbsent", {"Le sommet {0} n'existe pas.", "Vertex {0} does not exist."}},
@@ -281,8 +347,6 @@ namespace
             {"msg.selSommet", {"Sommet {0} sélectionné.  Glissez-le pour le déplacer, clic droit pour les actions.",
                                "Vertex {0} selected.  Drag it to move it, right-click for actions."}},
 
-            {"msg.arrayInsere", {"Valeur {0} insérée à l'indice {1}.", "Value {0} inserted at index {1}."}},
-            {"msg.arraySupprime", {"Valeur {0} supprimée de l'indice {1}.", "Value {0} removed from index {1}."}},
             {"msg.glisse", {"{0} : de la place {1} vers la place {2}. Relâchez pour déposer, Échap pour annuler.",
                             "{0}: from place {1} to place {2}. Release to drop, Esc to cancel."}},
             {"msg.glisseAnnulee", {"Aucun déplacement.", "Nothing moved."}},
@@ -297,24 +361,11 @@ namespace
             {"msg.arbreFixe", {"{0} revient à sa place : dans l'ordre infixe, il est entre {1} et {2}.",
                                "{0} goes back to its place: in sorted order it sits between {1} and {2}."}},
 
-            {"msg.arrayLu", {"Élément à l'indice {0} : {1}.", "Element at index {0}: {1}."}},
-            {"msg.introuvable", {"Valeur {0} introuvable après {1} comparaison(s).", "Value {0} not found after {1} comparison(s)."}},
 
-            {"msg.listeTete", {"Valeur {0} insérée en tête de liste.", "Value {0} inserted at the head."}},
-            {"msg.listeQueue", {"Valeur {0} insérée en queue de liste.", "Value {0} inserted at the tail."}},
-            {"msg.listePosition", {"Valeur {0} insérée à la position {1}.", "Value {0} inserted at position {1}."}},
-            {"msg.listeSupprime", {"Nœud {0} supprimé (position {1}).", "Node {0} removed (position {1})."}},
 
-            {"msg.empile", {"{0} empilé au sommet.", "{0} pushed on top."}},
             {"msg.depile", {"{0} dépilé.", "{0} popped."}},
-            {"msg.sommetPile", {"Sommet de la pile : {0}.", "Top of the stack: {0}."}},
-            {"msg.enfile", {"{0} ajouté en fin de file.", "{0} added at the rear."}},
             {"msg.defile", {"{0} retiré du début de la file.", "{0} removed from the front."}},
-            {"msg.premier", {"Premier élément de la file : {0}.", "Front of the queue: {0}."}},
 
-            {"msg.arbreInsere", {"Valeur {0} insérée à la profondeur {1}.", "Value {0} inserted at depth {1}."}},
-            {"msg.arbreSupprime", {"Valeur {0} supprimée de l'arbre.", "Value {0} deleted from the tree."}},
-            {"msg.arbreTrouve", {"Valeur {0} trouvée après {1} comparaison(s).", "Value {0} found after {1} comparison(s)."}},
 
             {"msg.sommetAjoute", {"Sommet {0} ajouté.", "Vertex {0} added."}},
             {"msg.sommetSupprime", {"Sommet {0} et ses arêtes supprimés.", "Vertex {0} and its edges removed."}},
@@ -326,89 +377,19 @@ namespace
             {"msg.areteAnnulee", {"Création d'arête annulée.", "Edge creation cancelled."}},
             {"msg.cercle", {"Sommets disposés en cercle.", "Vertices arranged in a circle."}},
 
-            // ---------- Animation step explanations ----------
-            {"mot.gauche", {"gauche", "left"}},
-            {"mot.droite", {"droite", "right"}},
 
-            {"anim.comparer", {"Comparaison de {0} et {1}.", "Comparing {0} and {1}."}},
-            {"anim.echanger", {"Échange de {0} et {1}.", "Swapping {0} and {1}."}},
 
-            {"anim.tri.debut", {"{0} : on commence.", "{0}: starting."}},
-            {"anim.tri.fini", {"Tableau trié !", "Array sorted!"}},
-            {"anim.tri.place", {"{0} est à sa place définitive.", "{0} is now in its final place."}},
 
-            {"anim.selection.comparer", {"{0} est-il plus petit que le minimum actuel ({1}) ?", "Is {0} smaller than the current minimum ({1})?"}},
-            {"anim.selection.nouveauMin", {"Nouveau minimum : {0}.", "New minimum: {0}."}},
-            {"anim.insertion.cle", {"On insère {0} dans la partie déjà triée.", "Inserting {0} into the sorted part."}},
 
-            {"anim.fusion.diviser", {"Division : [{0}..{1}] et [{2}..{3}].", "Splitting: [{0}..{1}] and [{2}..{3}]."}},
-            {"anim.fusion.comparer", {"Fusion : {0} (gauche) contre {1} (droite).", "Merging: {0} (left) against {1} (right)."}},
-            {"anim.fusion.ecrire", {"On écrit {0} à l'indice {1} (venu de la partie {2}).", "Writing {0} at index {1} (from the {2} part)."}},
 
-            {"anim.rapide.pivot", {"Pivot choisi : {0}.", "Pivot chosen: {0}."}},
-            {"anim.rapide.comparer", {"{0} est-il plus petit que le pivot ({1}) ?", "Is {0} smaller than the pivot ({1})?"}},
-            {"anim.rapide.pivotPlace", {"Le pivot {0} prend sa place définitive (indice {1}).", "Pivot {0} goes to its final place (index {1})."}},
 
-            {"anim.recherche.debut", {"Recherche de {0} : {1}.", "Looking for {0}: {1}."}},
-            {"anim.recherche.comparer", {"{0} est-il égal à {1} ?", "Is {0} equal to {1}?"}},
-            {"anim.recherche.trouve", {"Trouvé ! {0} est à l'indice {1}.", "Found! {0} is at index {1}."}},
-            {"anim.recherche.absent", {"{0} n'est pas dans la structure.", "{0} is not in the structure."}},
-            {"anim.dicho.comparer", {"Le milieu (indice {2}) vaut {0}. Comparé à {1}...", "The middle (index {2}) is {0}. Comparing with {1}..."}},
-            {"anim.dicho.droite", {"{0} < {1} : on garde la moitié droite.", "{0} < {1}: keep the right half."}},
-            {"anim.dicho.gauche", {"{0} > {1} : on garde la moitié gauche.", "{0} > {1}: keep the left half."}},
 
-            {"anim.decalage.place", {"On fait de la place pour {0} : les éléments vont être décalés.", "Making room for {0}: elements will be shifted."}},
-            {"anim.decalage.pas", {"On décale {0} de la case {1} à la case {2}.", "Shifting {0} from slot {1} to slot {2}."}},
-            {"anim.decalage.libre", {"La case {0} est libre.", "Slot {0} is free."}},
-            {"anim.supprimer.cible", {"On supprime {0} (indice {1}).", "Removing {0} (index {1})."}},
-            {"anim.liste.parcours", {"On parcourt la liste : nœud {0} (valeur {1}).", "Walking the list: node {0} (value {1})."}},
 
-            {"anim.milieu.debut", {"Milieu de la liste : un pointeur avance de 1, l'autre de 2.", "Middle of the list: one pointer moves by 1, the other by 2."}},
-            {"anim.milieu.init", {"Les deux pointeurs partent de la tête.", "Both pointers start at the head."}},
-            {"anim.milieu.avance", {"Le pointeur lent est en {0}, le rapide en {1}.", "Slow pointer at {0}, fast pointer at {1}."}},
-            {"anim.milieu.resultat", {"Le rapide est au bout : le milieu est {0} (position {1}).", "The fast pointer reached the end: the middle is {0} (position {1})."}},
-            {"anim.inverser.debut", {"Inversion de la liste : chaque pointeur va être retourné.", "Reversing the list: every pointer will be flipped."}},
-            {"anim.inverser.pas", {"Le nœud {0} pointe maintenant vers le précédent.", "Node {0} now points to the previous one."}},
-            {"anim.inverser.fini", {"Liste inversée !", "List reversed!"}},
 
-            {"anim.arbre.gauche", {"{0} < {1} : on descend à gauche.", "{0} < {1}: go left."}},
-            {"anim.arbre.droite", {"{0} > {1} : on descend à droite.", "{0} > {1}: go right."}},
-            {"anim.arbre.egal", {"{0} = {1} : trouvé.", "{0} = {1}: found."}},
-            {"anim.arbre.racine", {"L'arbre est vide : {0} devient la racine.", "The tree is empty: {0} becomes the root."}},
-            {"anim.arbre.feuille", {"{0} est une feuille : on le retire simplement.", "{0} is a leaf: simply remove it."}},
-            {"anim.arbre.unEnfant", {"{0} a un seul enfant : l'enfant prend sa place.", "{0} has one child: the child takes its place."}},
-            {"anim.arbre.deuxEnfants", {"{0} a deux enfants : on le remplace par son successeur.", "{0} has two children: replace it with its successor."}},
-            {"anim.arbre.successeur", {"Le successeur de {1} est {0} (le plus petit à droite).", "The successor of {1} is {0} (smallest on the right)."}},
 
-            {"anim.parcours.debut", {"Parcours {0}.", "{0} traversal."}},
-            {"anim.parcours.visiter", {"Visite de {0} (n°{1}).", "Visiting {0} (#{1})."}},
-            {"anim.parcours.resultat", {"Résultat : {0}", "Result: {0}"}},
-            {"anim.min.debut", {"Minimum : on descend toujours à gauche.", "Minimum: always go left."}},
-            {"anim.min.gauche", {"{0} a un fils gauche : on continue à gauche.", "{0} has a left child: keep going left."}},
-            {"anim.min.resultat", {"Plus de fils gauche : le minimum est {0}.", "No left child: the minimum is {0}."}},
-            {"anim.max.debut", {"Maximum : on descend toujours à droite.", "Maximum: always go right."}},
-            {"anim.max.droite", {"{0} a un fils droit : on continue à droite.", "{0} has a right child: keep going right."}},
-            {"anim.max.resultat", {"Plus de fils droit : le maximum est {0}.", "No right child: the maximum is {0}."}},
-            {"anim.hauteur.debut", {"Hauteur : longueur du plus long chemin de la racine à une feuille.", "Height: length of the longest path from the root to a leaf."}},
-            {"anim.hauteur.pas", {"{0} est à la profondeur {1}.", "{0} is at depth {1}."}},
-            {"anim.hauteur.resultat", {"La hauteur de l'arbre est {0}.", "The height of the tree is {0}."}},
 
-            {"anim.bfs.debut", {"BFS depuis {0} : on explore niveau par niveau avec une file.", "BFS from {0}: exploring level by level with a queue."}},
-            {"anim.bfs.visiter", {"On visite {0}. File d'attente : {1}", "Visiting {0}. Queue: {1}"}},
-            {"anim.bfs.decouvert", {"{0} est découvert depuis {1} : il rejoint la file.", "{0} is discovered from {1}: it joins the queue."}},
-            {"anim.dfs.debut", {"DFS depuis {0} : on va le plus loin possible avec une pile.", "DFS from {0}: going as deep as possible with a stack."}},
-            {"anim.dfs.visiter", {"On visite {0}. Voisins empilés : {1}", "Visiting {0}. Neighbours pushed: {1}"}},
 
-            {"anim.dijkstra.debut", {"Dijkstra depuis {0} : distance 0 pour lui, ∞ pour les autres.", "Dijkstra from {0}: distance 0 for it, ∞ for the others."}},
-            {"anim.dijkstra.extraire", {"On prend {0}, le plus proche non terminé (distance {1}).", "Taking {0}, the closest unfinished vertex (distance {1})."}},
-            {"anim.dijkstra.relacher", {"Chemin plus court vers {1} via {0} : distance {2}.", "Shorter path to {1} via {0}: distance {2}."}},
-            {"anim.dijkstra.garde", {"Via {0} vers {1} : {2}, pas mieux que {3}.", "Via {0} to {1}: {2}, no better than {3}."}},
-            {"anim.dijkstra.fini", {"Plus courts chemins depuis {0} calculés (flèches vertes = arbre des chemins).", "Shortest paths from {0} computed (green arrows = path tree)."}},
 
-            {"anim.topo.debut", {"Tri topologique : on part des sommets sans prédécesseur {0}.", "Topological sort: starting from vertices with no incoming edge {0}."}},
-            {"anim.topo.sortir", {"On place {0} dans l'ordre.", "Placing {0} in the order."}},
-            {"anim.topo.retirer", {"On retire l'arête {0} → {1} : {1} a encore {2} prédécesseur(s).", "Removing edge {0} → {1}: {1} still has {2} incoming edge(s)."}},
-            {"anim.topo.cycle", {"Cycle détecté : le tri topologique est impossible (sommets en rouge).", "Cycle detected: topological sort is impossible (red vertices)."}},
         };
 
         return entrees;
@@ -449,7 +430,21 @@ sf::String Traduction::texte(const std::string& cle) const
 sf::String Traduction::formater(const std::string& cle,
                                 const std::vector<std::string>& arguments) const
 {
-    std::string resultat = brut(cle);
+    return remplacer(brut(cle), arguments);
+}
+
+sf::String Traduction::formater(const TexteBilingue& texte) const
+{
+    return remplacer(langue == Langue::Francais ? texte.francais : texte.anglais, texte.arguments);
+}
+
+sf::String Traduction::formater(const Message& message) const
+{
+    return message.texte ? formater(*message.texte) : formater(message.cle, message.arguments);
+}
+
+sf::String Traduction::remplacer(std::string resultat, const std::vector<std::string>& arguments) const
+{
 
     for (std::size_t i = 0; i < arguments.size(); i++)
     {

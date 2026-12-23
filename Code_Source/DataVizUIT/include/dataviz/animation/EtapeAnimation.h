@@ -3,7 +3,10 @@
 #include "dataviz/animation/Instantane.h"
 #include "dataviz/animation/TypeEtape.h"
 #include "dataviz/application/Message.h"
+#include "dataviz/pedagogie/EtatProgramme.h"
 #include "dataviz/visualization/Surbrillance.h"
+
+#include <optional>
 
 class Visualiseur;
 
@@ -15,7 +18,8 @@ struct EtapeAnimation
     Instantane etat;
     Surbrillance surbrillance;
     Message message;
-    float poids = 1.f;      // relative duration (compare = short, swap = long)
+    float poids = 1.f;      // relative duration
+    std::optional<EtatProgramme> programme;     // code, variables and explanation (traced operations)
 
     void appliquer(Visualiseur& visualiseur) const;
 };

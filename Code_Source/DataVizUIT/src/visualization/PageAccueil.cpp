@@ -560,7 +560,7 @@ void PageAccueil::dessinerGuide(sf::RenderTarget& cible) const
     const float largeur = std::min(680.f, taille.x - 80.f);
     const sf::FloatRect fenetre = dessinerFenetre(cible, "accueil.guide", {largeur, 530.f});
 
-    const char* lignes[] = {"guide.1", "guide.7", "guide.2", "guide.3", "guide.4", "guide.5", "guide.6"};
+    const char* lignes[] = {"guide.8", "guide.1", "guide.7", "guide.3", "guide.5", "guide.2", "guide.6"};
     float y = fenetre.position.y + 94.f;
 
     for (const char* cle : lignes)

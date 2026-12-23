@@ -112,6 +112,16 @@ Interface::Interface(const Polices& polices, Traduction& traduction, Controleur&
         this->controleur.reglerVitesse(minimum * std::pow(maximum / minimum, valeur));
     });
 
+    panneauLecon = std::make_unique<PanneauLecon>(polices, traduction, PanneauLecon::Actions{
+        [this]() { this->controleur.fermerLecon(); },
+        [this]() { this->controleur.basculerDetail(); },
+        [this]() { this->controleur.basculerPrediction(); },
+        [this]() { this->controleur.passerQuestion(); },
+        [this](bool reponse) { this->controleur.repondreCondition(reponse); },
+        [this](int ligne) { this->controleur.repondreLigne(ligne); },
+        [this]() { this->controleur.repondreCible(std::nullopt); },
+    });
+
     const float vitesse = controleur.getMoteur().getVitesse();
     glissiereVitesse->setValeur(std::log(vitesse / MoteurAnimation::VITESSE_MIN) /
                                 std::log(MoteurAnimation::VITESSE_MAX / MoteurAnimation::VITESSE_MIN));
@@ -126,6 +136,12 @@ void Interface::disposer(sf::Vector2f tailleFenetre)
     taille = tailleFenetre;
     disposerBarreHaut();
     disposerLecture();
+
+    const sf::FloatRect canvas = getZoneCanvas();
+    panneauLecon->setModes(controleur.estEnDetailOperations(), controleur.estEnPrediction());
+    panneauLecon->disposer({{0.f, HAUTEUR_BARRE}, {PanneauLecon::LARGEUR, taille.y - HAUTEUR_BARRE - HAUTEUR_STATUT}},
+                           {{canvas.position.x, canvas.position.y + canvas.size.y},
+                            {canvas.size.x, PanneauLecon::HAUTEUR_EXPLICATION}});
     dialogue.setTailleFenetre(tailleFenetre);
 }
 
@@ -153,7 +169,7 @@ void Interface::disposerBarreHaut()
 void Interface::disposerLecture()
 {
     const sf::FloatRect canvas = getZoneCanvas();
-    const float y = canvas.position.y + canvas.size.y;
+    const float y = hautLecture();
     const float centreY = y + HAUTEUR_LECTURE / 2.f;
     float x = canvas.position.x + 22.f;
 
@@ -173,7 +189,30 @@ void Interface::disposerLecture()
     rectProgression = sf::FloatRect({x, centreY - 9.f}, {std::max(40.f, finProgression - x), 18.f});
 }
 
+float Interface::hautLecture() const
+{
+    return taille.y - HAUTEUR_STATUT - HAUTEUR_LECTURE;
+}
+
+void Interface::nouvelleLecon()
+{
+    for (ChampTexte* champ : champs)
+        champ->setFocus(false);
+
+    panneauLecon->recommencer();
+}
+
 sf::FloatRect Interface::getZoneCanvas() const
+{
+    if (!controleur.getLecon())
+        return getZoneCanvasLibre();
+
+    return {{PanneauLecon::LARGEUR, HAUTEUR_BARRE},
+            {std::max(0.f, taille.x - PanneauLecon::LARGEUR),
+             std::max(0.f, hautLecture() - HAUTEUR_BARRE - PanneauLecon::HAUTEUR_EXPLICATION)}};
+}
+
+sf::FloatRect Interface::getZoneCanvasLibre() const
 {
     return {{LARGEUR_PANNEAU, HAUTEUR_BARRE},
             {std::max(0.f, taille.x - LARGEUR_PANNEAU),
@@ -299,6 +338,14 @@ void Interface::ajouterOutils(bool avecCercle)
     outils.push_back({"bouton.vider", [this]() { controleur.vider(); }});
 
     ajouterBoutons(outils);
+
+    ajouterSection("section.mode");
+    ajouterAlgorithmes({
+        {controleur.estEnApprentissage() ? "mode.apprentissage" : "mode.libre",
+         [this]() { controleur.basculerApprentissage(); demanderReconstruction(); }},
+        {controleur.estEnPrediction() ? "lecon.prediction.oui" : "lecon.prediction.non",
+         [this]() { controleur.basculerPrediction(); demanderReconstruction(); }},
+    });
 }
 
 void Interface::construirePanneau()
@@ -658,7 +705,7 @@ bool Interface::popupOuvert() const
 
 bool Interface::champActif() const
 {
-    return std::any_of(champs.begin(), champs.end(), [](const ChampTexte* c) { return c->aFocus(); });
+    return !controleur.getLecon() && std::any_of(champs.begin(), champs.end(), [](const ChampTexte* c) { return c->aFocus(); });
 }
 
 // ==========================================
@@ -693,7 +740,7 @@ bool Interface::gererEvenement(const sf::Event& evenement)
     if (menu.gererEvenement(evenement))
         return true;
 
-    if (const auto* touche = evenement.getIf<sf::Event::KeyPressed>())
+    if (const auto* touche = evenement.getIf<sf::Event::KeyPressed>(); touche && !controleur.getLecon())
     {
         if (touche->code == sf::Keyboard::Key::Tab)
         {
@@ -715,8 +762,15 @@ bool Interface::gererEvenement(const sf::Event& evenement)
     boutonFin->gererEvenement(evenement);
     glissiereVitesse->gererEvenement(evenement);
 
-    for (auto& widget : widgetsPanneau)
-        widget->gererEvenement(evenement);
+    if (controleur.getLecon())
+    {
+        panneauLecon->gererEvenement(evenement, *controleur.getLecon());
+    }
+    else
+    {
+        for (auto& widget : widgetsPanneau)
+            widget->gererEvenement(evenement);
+    }
 
     if (reconstructionDemandee)
     {
@@ -737,6 +791,9 @@ void Interface::mettreAJour(float dt)
         construirePanneau();
         disposerLecture();
     }
+
+    if (controleur.getLecon())
+        panneauLecon->mettreAJour(*controleur.getLecon());
 
     menu.mettreAJour(dt);
     dialogue.mettreAJour(dt);
@@ -764,7 +821,12 @@ void Interface::mettreAJour(float dt)
 void Interface::dessiner(sf::RenderTarget& cible) const
 {
     dessinerBarreHaut(cible);
-    dessinerPanneau(cible);
+
+    if (controleur.getLecon())
+        panneauLecon->dessiner(cible, *controleur.getLecon());
+    else
+        dessinerPanneau(cible);
+
     dessinerLecture(cible);
     dessinerStatut(cible);
 }
@@ -827,7 +889,7 @@ void Interface::dessinerPanneau(sf::RenderTarget& cible) const
 void Interface::dessinerLecture(sf::RenderTarget& cible) const
 {
     const sf::FloatRect canvas = getZoneCanvas();
-    const float y = canvas.position.y + canvas.size.y;
+    const float y = hautLecture();
 
     Dessin::degradeVertical(cible, {{canvas.position.x, y}, {canvas.size.x, HAUTEUR_LECTURE}}, Theme::barreHaut, Theme::barreBas);
     Dessin::ligne(cible, {canvas.position.x, y}, {canvas.position.x + canvas.size.x, y}, 1.f, Theme::separateur);
@@ -882,7 +944,10 @@ void Interface::dessinerStatut(sf::RenderTarget& cible) const
     Dessin::degradeVertical(cible, {{0.f, y}, {taille.x, HAUTEUR_STATUT}}, Theme::barreHaut, Theme::barreBas);
     Dessin::ligne(cible, {0.f, y}, {taille.x, y}, 1.f, Theme::separateur);
 
-    const Message& message = controleur.getMessage();
+    // During a lesson the explanation has its own place: the status bar only
+    // reminds how to move.
+    const bool leconEnCours = controleur.getLecon() && controleur.getMoteur().estEnCours();
+    const Message message = leconEnCours ? Message{"lecon.aide", {}, TypeMessage::Info} : controleur.getMessage();
 
     sf::Color couleur = Theme::info;
     if (message.type == TypeMessage::Succes)
@@ -894,13 +959,13 @@ void Interface::dessinerStatut(sf::RenderTarget& cible) const
     Dessin::lueurCercle(cible, {MARGE_PANNEAU + 5.f, centreY}, 5.f, couleur, 0.9f, 8.f);
     Dessin::cercle(cible, {MARGE_PANNEAU + 5.f, centreY}, 5.f, couleur);
 
-    const sf::String texte = traduction.formater(message.cle, message.arguments);
+    const sf::String texte = traduction.formater(message);
     Dessin::texteGauche(cible, polices.texte, texte, 14, {MARGE_PANNEAU + 20.f, centreY},
                         message.type == TypeMessage::Info ? Theme::texte : couleur);
 
     const std::string& cleAlgorithme = controleur.getCleAlgorithme();
 
-    if (!cleAlgorithme.empty())
+    if (!cleAlgorithme.empty() && !controleur.getLecon())
     {
         const sf::String info = traduction.texte(cleAlgorithme) + Dessin::depuisUtf8("  ·  ") +
                                 traduction.texte(cleAlgorithme + ".o");

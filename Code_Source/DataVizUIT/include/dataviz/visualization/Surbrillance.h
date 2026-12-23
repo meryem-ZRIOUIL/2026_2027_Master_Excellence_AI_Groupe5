@@ -4,6 +4,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 enum class EtatVisuel
 {
@@ -24,6 +25,8 @@ struct Surbrillance
     std::set<std::pair<int, int>> aretes;       // graph edges (source, destination)
     std::map<int, std::string> etiquettes;      // small badges (order, distance, pointer names)
 
+    std::map<int, std::vector<std::string>> pointeurs;     // variables designating an element
+
     EtatVisuel etat(int cle) const
     {
         auto it = elements.find(cle);
@@ -35,5 +38,6 @@ struct Surbrillance
         elements.clear();
         aretes.clear();
         etiquettes.clear();
+        pointeurs.clear();
     }
 };

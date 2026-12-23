@@ -1,16 +1,33 @@
 #include "dataviz/algorithms/Algorithme.h"
 
-void Algorithme::ajouter(TypeEtape type, const Instantane& etat, Surbrillance surbrillance,
-                         const std::string& cle, std::vector<std::string> arguments,
-                         TypeMessage typeMessage, float poids)
+#include "dataviz/pedagogie/Traceur.h"
+
+#include <functional>
+
+void Algorithme::executer()
 {
-    EtapeAnimation etape;
-    etape.type = type;
-    etape.etat = etat;
-    etape.surbrillance = std::move(surbrillance);
-    etape.message = {cle, std::move(arguments), typeMessage};
-    etape.poids = poids;
-    etapes.push_back(std::move(etape));
+    code = CodeSource(source());
+
+    if (!verifier())
+        return;
+
+    const Traceur* traceur = nullptr;
+    Traceur t(code, [&]() { return capturer(*traceur); });
+    traceur = &t;
+
+    preparer(t);
+    derouler(t);
+
+    erreursTrace = t.getErreurs();
+    etapes = t.prendreEtapes();
+
+    if (!etapes.empty())
+        etapes.back().message.type = issue;
+}
+
+const CodeSource& Algorithme::getCode() const
+{
+    return code;
 }
 
 const std::vector<EtapeAnimation>& Algorithme::obtenirEtapes() const
@@ -33,16 +50,17 @@ const std::string& Algorithme::getCleErreur() const
     return cleErreur;
 }
 
-std::string joindreValeurs(const std::vector<int>& valeurs, const std::string& separateur)
+const std::vector<int>& Algorithme::getResultat() const
 {
-    std::string resultat;
-
-    for (std::size_t i = 0; i < valeurs.size(); i++)
-    {
-        if (i > 0)
-            resultat += separateur;
-        resultat += std::to_string(valeurs[i]);
-    }
-
     return resultat;
+}
+
+int Algorithme::getRetour() const
+{
+    return retour;
+}
+
+const std::vector<std::string>& Algorithme::getErreursTrace() const
+{
+    return erreursTrace;
 }

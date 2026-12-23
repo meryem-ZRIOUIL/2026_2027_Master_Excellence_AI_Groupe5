@@ -5,6 +5,8 @@
 
 class LinkedList : public StructureDonnees
 {
+    friend struct AccesInterne;     // traced operations (pedagogie/) work on the real data
+
 private:
     NoeudListe* tete;
 
